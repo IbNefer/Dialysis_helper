@@ -1,78 +1,59 @@
-# Dialysis_helper · Panel web
+# DP-Hogar · Panel clínico (web)
 
-Panel de DP-Hogar para doctores y administración (y consulta de solo lectura para pacientes y
-cuidadores). Consume la API de `Dialysis_helper/backend`.
+Panel de DP-Hogar para doctores y administración. Pacientes y cuidadores usan la app móvil: si
+entran aquí ven el aviso "Usa la app DP-Hogar". Consume la API de `Dialysis_helper/backend`.
 
-## Requisitos
+Referencia visual: `Dialysis_helper/docs/referencia/DP-Hogar_Panel_Clinico_claro(4).html`.
 
-- Node.js 20 o superior y `pnpm` (o `npm`).
-- El backend corriendo (`make up` en `Dialysis_helper/`) y, para tener datos, `make seed`.
+## Correr en local (PowerShell, con npm)
 
-## Correr
-
-```bash
-pnpm install
-pnpm dev          # http://localhost:3000
+```powershell
+cd front-Dialysis_helper
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-La URL de la API se toma de `NEXT_PUBLIC_API_URL` (por defecto `http://localhost:8000`). Si usas
-otro puerto u origen, agrégalo a `CORS_ALLOWED_ORIGINS` del backend.
+La web llama a `/api/...` en su mismo origen y Next lo reenvía al backend (rewrite en
+`next.config.mjs`). Por defecto el backend es `http://localhost:8000`; para otro, define
+`BACKEND_URL` antes de arrancar (`$env:BACKEND_URL = "http://localhost:8001"`). El backend debe
+tener el origen de la web en `CSRF_TRUSTED_ORIGINS` (por defecto `http://localhost:3000`).
 
-Comprobar tipos: `pnpm typecheck`. Compilar para producción: `pnpm build` (falla si hay errores de tipos).
+Comprobar: `npm run typecheck` y `npm run build`.
 
-## Pantallas por rol
+## Sesión y seguridad
 
-| Sección | Doctor / admin | Paciente / cuidador |
-|---|---|---|
-| Resumen | Banner, métricas del día, alertas recientes, adherencia, pacientes con alertas | Resumen del día de cada paciente y aviso de consentimiento |
-| Pacientes | Lista con búsqueda y filtro → ficha con métricas, gráfico de peso/balance y pestañas (intercambios, signos, líquidos, síntomas, alertas, prescripción, rangos, cuidadores, consentimiento). Acciones: editar ficha (nacimiento, activo; el admin reasigna doctor), exportar CSV, imprimir | Ficha de solo lectura |
-| Sesiones | Intercambios de todos los pacientes por día y aspecto del efluente | — |
-| Alertas | Bandeja con filtros; marcar leída y atender con nota | Ver y marcar leídas |
-| Invitaciones | Crear (muestra el código una vez), listar, revocar | — |
-| Usuarios | Solo admin. Cuentas: buscar, filtrar por rol, activar/desactivar. Doctores: directorio con pacientes activos | — |
-| Mi perfil | Datos, edición, cambio de contraseña y cerrar sesión | Igual |
-
-Sin sesión se ve la portada de estado de la API con los grupos de endpoints.
+- Login en dos pasos: correo y contraseña → código de 6 dígitos de una app de autenticación
+  (la primera vez se muestra el QR). Con `seed_demo` y `MFA_DEMO_CODE=123456` (solo con
+  `DJANGO_DEBUG=True`) se usa ese código.
+- El access token vive solo en memoria; el refresh va en la cookie HttpOnly `dph_refresh`, que
+  JavaScript no puede leer. Recargar la página no cierra la sesión.
+- Cierre por inactividad a los 15 minutos, con aviso de 60 segundos antes.
+- Nunca hay datos de salud en la URL, en `localStorage` ni en la consola.
 
 ## Estructura
 
 ```
 app/
-  page.tsx          Shell: barra lateral, barra superior, login y enrutado por sección
-  layout.tsx
-  globals.css       Sistema visual original (tokens, sidebar, tarjetas, métricas, modales)
-  modules.css       Estilos de los módulos nuevos, con la misma paleta y escala
-components/
-  kit.tsx           PageHeading, Card, MetricCard, StatusChip, Tabs, Modal, Field, Pagination, Remote…
-  charts/TrendChart.tsx   Gráfico SVG de peso y balance (sin dependencias)
-  views/            Una vista por sección (DoctorDashboard, PatientsView, PatientDetail, …)
+  layout.tsx            Fuente, fondo con brillos y proveedores
+  globals.css           Sistema visual del prototipo (tokens, vidrio, animaciones, responsive)
+  login/page.tsx        Correo y contraseña → QR (primera vez) → código de 6 dígitos
+  (panel)/layout.tsx    Solo doctor y administrador con sesión
+  (panel)/panel         Indicadores, registros por día, dona de estado, pacientes en atención
+  (panel)/pacientes     Tabla con filtros, búsqueda (tecla /) e invitar paciente; [id] = ficha
+  (panel)/alertas · reportes · contenido · ajustes   (próximas entregas)
+components/dp/
+  Icon.tsx  ui.tsx  charts.tsx  Shell.tsx  Pending.tsx
 lib/
-  dialysis-api.ts   fetch + renovación automática del token + ApiError con `code`
-  session.tsx       Contexto de sesión (tokens en memoria) y hook useApi (SWR)
-  types.ts          Tipos de la API
-  format.ts         Fechas, ml, iniciales, etiquetas y colores por estado
+  api.ts      fetch al mismo origen, renovación con la cookie y CSRF, ApiError con `code`
+  session.tsx Sesión, useApi (SWR) y useIdle (inactividad)
+  types.ts    Tipos de la API
+  format.ts   Fechas y números es-DO (coma decimal), etiquetas y colores
 ```
 
-## Sistema de diseño (respétalo al agregar pantallas)
+## Sistema de diseño
 
-- **Clases existentes primero:** `page-heading`, `sessions-card` + `section-heading`,
-  `metrics-grid` + `metric-card`, `session-status` + `status-*`, `primary-button`,
-  `secondary-button`, `text-action`, `date-button`, `login-modal`, `notice`, `empty-state`.
-- **Colores:** azul `#2474cf`/`#347fba` (acción), texto `#19334e`–`#8393a4`, bordes `#e8eef4`,
-  fondo `#f5f8fc`. Estados: `status-blue`, `status-mint` (bien), `status-peach` (atención),
-  `status-lavender` (neutro), `status-red` (urgente).
-- **Tipografía pequeña y densa:** títulos 14–29 px, cuerpo 10–11 px, etiquetas 8–9 px en
-  mayúsculas con `letter-spacing`.
-- **Radios:** 7 px botones/inputs, 10–13 px tarjetas, 15 px modales.
-- **Iconos:** `lucide-react`, 12–18 px.
-- **Responsive:** cortes en 1150, 800 y 560 px; nada de scroll horizontal salvo en tablas
-  (`table-scroll`).
-- **Datos:** nunca mostrar datos clínicos inventados; si no hay datos, `empty-state`.
-- Textos en español, tono cercano y concreto.
-
-## Seguridad de la sesión
-
-- Tokens solo en memoria: recargar la página cierra la sesión.
-- La sesión se cierra sola tras 15 minutos sin actividad (`IDLE_MINUTES` en `lib/session.tsx`).
-- Las acciones sensibles (revocar invitación, quitar cuidador, desactivar cuenta) piden confirmación
-  con `ConfirmDialog` de `components/kit.tsx`; no uses `window.confirm`.
+Usa los tokens de `:root` en `app/globals.css`, las clases del prototipo y las piezas de
+`components/dp/`. No agregues librerías de UI ni de gráficos. Cortes en 1100 y 720 px; sin
+scroll horizontal salvo dentro de las tablas. Lo que calcula el servidor (estado, cumplimiento,
+promedios) no se recalcula en el cliente, y nunca se muestran datos clínicos inventados: las
+secciones sin backend muestran "Disponible en la próxima entrega".

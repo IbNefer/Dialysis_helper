@@ -17,7 +17,8 @@ Estructura:
   apps/core (health), apps/accounts (usuarios, roles, invitaciones, consentimiento),
   apps/clinical (pacientes, intercambios, signos, líquidos, síntomas, prescripción, rangos,
   alertas, resumen, historial).
-- front-Dialysis_helper: Next.js 16 + React 19 + SWR. Panel para doctores y administración.
+- front-Dialysis_helper: Next.js 16 + React 19 + SWR. Panel clínico para doctores y
+  administración (segundo factor obligatorio).
 - Rama feature/MOV-RF-001-003-…: app móvil Expo con backend simulado.
 
 Antes de cambiar nada lee, en este orden:
@@ -41,28 +42,30 @@ Reglas que no se negocian:
     `python manage.py spectacular --file ../docs/openapi.yaml --validate --fail-on-warn`.
     Actualiza docs/API.md si cambia el contrato.
   * Los umbrales clínicos por defecto son de ejemplo: no los presentes como criterio médico.
-- Web (sigue EXACTAMENTE el diseño actual):
-  * No agregues librerías de UI ni de gráficos. Usa components/kit.tsx y las clases existentes:
-    page-heading, sessions-card + section-heading, metrics-grid + metric-card,
-    session-status + status-blue|mint|peach|lavender|red, primary-button, secondary-button,
-    text-action, date-button, data-table dentro de table-scroll, tabs, segmented, form-grid +
-    field, login-modal (+ wide-modal), notice, empty-state.
-  * Paleta: acción #2474cf/#347fba, texto #19334e→#8393a4, bordes #e8eef4, fondo #f5f8fc.
-    No inventes colores; si necesitas uno, derívalo de los tokens de :root.
-  * Escala tipográfica pequeña: títulos 14–29 px, cuerpo 10–11 px, etiquetas 8–9 px en
-    mayúsculas con letter-spacing (clase eyebrow / section-kicker).
-  * Iconos lucide-react de 12–18 px. Radios 7 px (controles), 10–13 px (tarjetas).
-  * Responsive en 1150 / 800 / 560 px, sin scroll horizontal salvo en tablas.
-  * Estilos nuevos van en app/modules.css, nunca inline salvo anchos dinámicos.
-  * Llamadas a la API solo con useApi / useSession().api (lib/session.tsx); tipos en lib/types.ts;
-    formatos en lib/format.ts. Los tokens viven solo en memoria.
-  * Cada consulta muestra carga, error con reintento y estado vacío (componente Remote).
-  * Nunca muestres datos clínicos inventados.
-  * Al terminar: npx tsc --noEmit sin errores y revisa la pantalla en 1280 px y 375 px.
+- Web (sigue el Panel Clínico de docs/referencia/DP-Hogar_Panel_Clinico_claro(4).html):
+  * Next.js 16 + React 19 + SWR. Rutas en app/(panel)/<sección>/page.tsx; login en app/login.
+  * Sistema visual en app/globals.css (tokens de :root: --text #0B2A26, --g1 #34D399,
+    --g2 #38BDF8, --glass, --att, --urg…). No inventes colores: usa los tokens.
+  * Fuente Plus Jakarta Sans (next/font). Tarjetas de vidrio (.card, .card.lift, .card.hero),
+    .kpis, .dash-grid, .chips/.chip, .pill (urg, att, info, ok, ghost), .st (green, yellow, red),
+    .btn (primary, danger, sm), .tbl-wrap + table, .item, .field + .inp, .switch, .modal, .toast.
+  * Piezas en components/dp/ (Icon, ui, charts, Shell). Íconos: components/dp/Icon.tsx (los
+    mismos trazos del prototipo). Gráficos SVG propios (CapsuleBars, Donut); sin librerías.
+  * Animaciones rise, drift, pulse, draw, pop y contadores que suben, siempre bajo
+    prefers-reduced-motion.
+  * Responsive en 1100 y 720 px (en 720 el riel pasa a barra superior); sin scroll horizontal
+    salvo dentro de las tablas.
+  * Llamadas a la API con useApi (lib/session.tsx) o api() (lib/api.ts) a /api/... del mismo
+    origen (rewrite de next.config.mjs). El access vive en memoria; el refresh en la cookie
+    HttpOnly dph_refresh. Nada de datos de salud en la URL, localStorage ni logs.
+  * Cada consulta muestra carga (Skeleton), error con reintento (ErrorBox) y vacío (Empty).
+  * Nunca muestres datos clínicos inventados ni recalcules en el cliente lo que calcula el
+    servidor (estado del paciente, cumplimiento, promedios).
+  * Al terminar: npx tsc --noEmit y next build sin errores; revisa en 1280 px y 375 px.
 - Git: rama feature/<requerimiento>-<tema>, commits en español en presente, PR pequeño con la
   plantilla. No subas .env ni datos reales.
 
-Para probar en local: `make up && make seed` en Dialysis_helper/ y `pnpm dev` en
+Para probar en local: `docker compose up --build` y `seed_demo` en Dialysis_helper/ y `npm run dev` en
 front-Dialysis_helper/. Cuentas sintéticas con clave DemoDP-2026!:
 doctora@, admin@, paciente1@, cuidador@demo.dphogar.local.
 

@@ -1,45 +1,33 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { Plus_Jakarta_Sans } from 'next/font/google'
+import { Providers } from '@/components/Providers'
 import './globals.css'
-import './modules.css'
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-jakarta',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
-  title: 'Dialysis_helper | Gestión de diálisis',
-  description: 'Panel web de DP-Hogar para el seguimiento domiciliario de pacientes en diálisis peritoneal.',
-  icons: {
-    icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
-    apple: '/apple-icon.png',
-  },
+  title: 'DP-Hogar Panel Clínico',
+  description: 'Panel clínico de DP-Hogar para el seguimiento domiciliario de pacientes en diálisis peritoneal.',
+  icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
 }
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#f5f8fc',
+  themeColor: '#F3F8F7',
+  viewportFit: 'cover',
 }
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es">
-      <body className="antialiased">
-        {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+    <html lang="es-DO" className={jakarta.variable}>
+      <body>
+        <div className="backdrop" aria-hidden="true"><i className="a" /><i className="b" /><i className="c" /><i className="floor" /></div>
+        <Providers>{children}</Providers>
       </body>
     </html>
   )

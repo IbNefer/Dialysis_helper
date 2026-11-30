@@ -2,78 +2,98 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import useSWR, { useSWRConfig, type SWRConfiguration } from 'swr'
-import { apiRequest, login, type ApiOptions, type AuthTokens, type UserProfile } from './dialysis-api'
-import type { RoleCode } from './types'
+import { api, refreshAccess, setAccessToken, setSessionLostHandler } from './api'
+import type { LoginResponse, MfaSetup, User, WebSession } from './types'
+
+type Status = 'loading' | 'anon' | 'in'
 
 type SessionValue = {
-  tokens: AuthTokens | null
-  user: UserProfile | undefined
-  role: RoleCode | null
-  userLoading: boolean
-  userError: unknown
-  /** Llama a la API con el token vigente y lo renueva si hace falta. */
-  api: <T>(path: string, options?: ApiOptions) => Promise<T>
-  signIn: (correo: string, password: string) => Promise<void>
-  signOut: () => Promise<void>
-  reloadUser: () => Promise<unknown>
+  status: Status
+  user: User | null
+  /** Paso 1: correo y contraseña. Devuelve el reto MFA o, si es paciente/cuidador, sus tokens. */
+  login: (correo: string, password: string) => Promise<LoginResponse>
+  setup: (desafio: string) => Promise<MfaSetup>
+  verify: (desafio: string, codigo: string) => Promise<void>
+  logout: () => Promise<void>
 }
 
 const SessionContext = createContext<SessionValue | null>(null)
 
+/** Minutos sin actividad antes de cerrar la sesión (se podrá cambiar en Ajustes: 10/15/30). */
+export const IDLE_MINUTES = 15
+/** Segundos de aviso antes del cierre. */
+export const IDLE_WARNING_SECONDS = 60
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  // Los tokens viven solo en memoria: se pierden al recargar la página (decisión de seguridad).
-  const [tokens, setTokensState] = useState<AuthTokens | null>(null)
-  const tokensRef = useRef<AuthTokens | null>(null)
+  const [status, setStatus] = useState<Status>('loading')
+  const [user, setUser] = useState<User | null>(null)
   const { mutate } = useSWRConfig()
 
-  const setTokens = useCallback((next: AuthTokens | null) => {
-    tokensRef.current = next
-    setTokensState(next)
+  const clear = useCallback(() => {
+    setAccessToken(null)
+    setUser(null)
+    setStatus('anon')
+    // Borra de la memoria todos los datos clínicos consultados.
+    mutate(() => true, undefined, { revalidate: false })
+  }, [mutate])
+
+  // Al cargar la página: si la cookie de sesión sigue válida, se recupera sin pedir login.
+  useEffect(() => {
+    let cancelled = false
+    setSessionLostHandler(clear)
+    ;(async () => {
+      // Sin cookie CSRF nunca hubo sesión web en este navegador: no hace falta preguntar.
+      if (!/(?:^|;\s*)csrftoken=/.test(document.cookie)) return setStatus('anon')
+      const token = await refreshAccess()
+      if (cancelled) return
+      if (!token) return setStatus('anon')
+      try {
+        const me = await api<User>('/api/accounts/me/')
+        if (cancelled) return
+        setUser(me)
+        setStatus('in')
+      } catch {
+        if (!cancelled) setStatus('anon')
+      }
+    })()
+    return () => {
+      cancelled = true
+      setSessionLostHandler(null)
+    }
+  }, [clear])
+
+  const login = useCallback(
+    (correo: string, password: string) =>
+      api<LoginResponse>('/api/accounts/token/', { method: 'POST', body: { correo, password }, noRefresh: true }),
+    [],
+  )
+
+  const setup = useCallback(
+    (desafio: string) => api<MfaSetup>('/api/accounts/mfa/setup/', { method: 'POST', body: { desafio }, noRefresh: true }),
+    [],
+  )
+
+  const verify = useCallback(async (desafio: string, codigo: string) => {
+    const session = await api<WebSession>('/api/accounts/token/verify/', {
+      method: 'POST',
+      body: { desafio, codigo },
+      noRefresh: true,
+    })
+    setAccessToken(session.access)
+    setUser(session.user)
+    setStatus('in')
   }, [])
 
-  const api = useCallback(<T,>(path: string, options: ApiOptions = {}) => {
-    const current = tokensRef.current
-    if (!current) return Promise.reject(new Error('Inicia sesión para continuar.'))
-    return apiRequest<T>(path, options, current, setTokens)
-  }, [setTokens])
-
-  const me = useSWR<UserProfile>(tokens ? '/api/accounts/me/' : null, (path: string) => api<UserProfile>(path), {
-    revalidateOnFocus: false,
-    shouldRetryOnError: false,
-  })
-
-  const signIn = useCallback(async (correo: string, password: string) => {
-    setTokens(await login(correo, password))
-  }, [setTokens])
-
-  const signOut = useCallback(async () => {
-    const current = tokensRef.current
-    if (current) {
-      try {
-        await apiRequest('/api/accounts/logout/', { method: 'POST', body: { refresh: current.refresh } }, current, setTokens)
-      } catch {
-        // El cierre local ocurre igual: los tokens se descartan de la memoria.
-      }
+  const logout = useCallback(async () => {
+    try {
+      await api('/api/accounts/logout/', { method: 'POST', noRefresh: true })
+    } catch {
+      // El cierre local ocurre igual.
     }
-    setTokens(null)
-    await mutate(() => true, undefined, { revalidate: false })
-  }, [mutate, setTokens])
+    clear()
+  }, [clear])
 
-  const rol = me.data?.rol
-  const role = (rol && typeof rol === 'object' ? rol.codigo : typeof rol === 'string' ? rol : null) as RoleCode | null
-
-  const value = useMemo<SessionValue>(() => ({
-    tokens,
-    user: me.data,
-    role,
-    userLoading: me.isLoading,
-    userError: me.error,
-    api,
-    signIn,
-    signOut,
-    reloadUser: () => me.mutate(),
-  }), [tokens, me, role, api, signIn, signOut])
-
+  const value = useMemo(() => ({ status, user, login, setup, verify, logout }), [status, user, login, setup, verify, logout])
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }
 
@@ -83,43 +103,58 @@ export function useSession(): SessionValue {
   return value
 }
 
-/** SWR autenticado: la clave es la ruta; no consulta si no hay sesión o si `path` es null. */
+/** Consulta autenticada con SWR. No consulta sin sesión o si `path` es null. */
 export function useApi<T>(path: string | null, config?: SWRConfiguration<T>) {
-  const { tokens, api } = useSession()
-  return useSWR<T>(tokens && path ? path : null, (key: string) => api<T>(key), {
+  const { status } = useSession()
+  return useSWR<T>(status === 'in' && path ? path : null, (key: string) => api<T>(key), {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
     ...config,
   })
 }
 
-/** Minutos sin actividad tras los que se cierra la sesión (datos clínicos en pantalla). */
-export const IDLE_MINUTES = 15
+/**
+ * Cierre por inactividad: a los `minutes - 60 s` sin actividad avisa; al llegar a `minutes`
+ * llama a `onTimeout`. Mientras el aviso está abierto, mover el ratón no lo cancela: hay que
+ * pulsar "Seguir conectada".
+ */
+export function useIdle(enabled: boolean, onTimeout: () => void, minutes = IDLE_MINUTES) {
+  const last = useRef(Date.now())
+  const warningRef = useRef(false)
+  const timeoutRef = useRef(onTimeout)
+  timeoutRef.current = onTimeout
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
 
-/** Llama a `onIdle` si no hay actividad del usuario durante `minutes` mientras `enabled`. */
-export function useIdleTimeout(enabled: boolean, onIdle: () => void, minutes = IDLE_MINUTES) {
-  const handler = useRef(onIdle)
-  handler.current = onIdle
   useEffect(() => {
     if (!enabled) return
-    let timer = window.setTimeout(() => handler.current(), minutes * 60000)
-    let last = Date.now()
-    const reset = () => {
-      // Evita reprogramar el temporizador en cada movimiento del ratón.
-      if (Date.now() - last < 5000) return
-      last = Date.now()
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => handler.current(), minutes * 60000)
+    last.current = Date.now()
+    const activity = () => {
+      if (!warningRef.current) last.current = Date.now()
     }
-    const events = ['mousemove', 'keydown', 'pointerdown', 'scroll', 'touchstart'] as const
-    events.forEach((name) => window.addEventListener(name, reset, { passive: true }))
+    const events = ['pointerdown', 'keydown', 'mousemove', 'scroll', 'touchstart'] as const
+    events.forEach((e) => window.addEventListener(e, activity, { passive: true }))
+    const timer = window.setInterval(() => {
+      const left = Math.ceil((last.current + minutes * 60000 - Date.now()) / 1000)
+      if (left <= 0) {
+        warningRef.current = false
+        setSecondsLeft(null)
+        timeoutRef.current()
+      } else if (left <= IDLE_WARNING_SECONDS) {
+        warningRef.current = true
+        setSecondsLeft(left)
+      }
+    }, 1000)
     return () => {
-      window.clearTimeout(timer)
-      events.forEach((name) => window.removeEventListener(name, reset))
+      window.clearInterval(timer)
+      events.forEach((e) => window.removeEventListener(e, activity))
     }
   }, [enabled, minutes])
-}
 
-export function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Ocurrió un error inesperado.'
+  const stay = useCallback(() => {
+    warningRef.current = false
+    last.current = Date.now()
+    setSecondsLeft(null)
+  }, [])
+
+  return { secondsLeft, stay }
 }

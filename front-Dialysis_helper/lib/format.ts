@@ -1,138 +1,82 @@
-import type { Concentration, Effluent, RoleCode, Severity } from './types'
+import type { PatientStatus, Severity } from './types'
 
 const LOCALE = 'es-DO'
 
-export function fmtDateTime(value: string | null | undefined): string {
-  if (!value) return '—'
-  return new Date(value).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
+/** Número con coma decimal (es-DO). */
+export function fmtNum(value: number | string | null | undefined, decimals = 0): string {
+  if (value === null || value === undefined || value === '') return '—'
+  return Number(value).toLocaleString(LOCALE, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
 }
 
-export function fmtDate(value: string | null | undefined): string {
-  if (!value) return '—'
-  // Las fechas "AAAA-MM-DD" se interpretan como día local, no UTC.
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
-  return date.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })
+/** 7:40 p. m. */
+export function fmtHour(date: Date = new Date()): string {
+  const h = date.getHours()
+  const m = String(date.getMinutes()).padStart(2, '0')
+  return `${h % 12 || 12}:${m} ${h >= 12 ? 'p. m.' : 'a. m.'}`
 }
 
-export function fmtTime(value: string | null | undefined): string {
-  if (!value) return '—'
-  return new Date(value).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })
+/** 30 nov. */
+export function fmtDayMonth(value: Date | string): string {
+  const date = typeof value === 'string' ? parseDay(value) : value
+  return date.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })
 }
 
-export function fmtRelative(value: string | null | undefined): string {
+/** "AAAA-MM-DD" como día local (no UTC). */
+export function parseDay(value: string): Date {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
+}
+
+export function fmtMonthYear(value: string | null | undefined): string {
+  if (!value) return '—'
+  return parseDay(value).toLocaleDateString(LOCALE, { month: 'short', year: 'numeric' })
+}
+
+/** hace 35 min · hace 2 h · hace 3 días */
+export function fmtAgo(value: string | null | undefined): string {
   if (!value) return 'Sin registros'
-  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60000)
-  if (minutes < 1) return 'Ahora'
-  if (minutes < 60) return `Hace ${minutes} min`
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000))
+  if (minutes < 1) return 'ahora'
+  if (minutes < 60) return `hace ${minutes} min`
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `Hace ${hours} h`
+  if (hours < 24) return `hace ${hours} h`
   const days = Math.round(hours / 24)
-  return days === 1 ? 'Ayer' : `Hace ${days} días`
-}
-
-export function fmtMl(value: number | null | undefined, signed = false): string {
-  if (value === null || value === undefined) return '—'
-  const text = `${Math.abs(value).toLocaleString(LOCALE)} ml`
-  if (!signed) return `${value < 0 ? '−' : ''}${text}`
-  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${text}`
+  return days === 1 ? 'ayer' : `hace ${days} días`
 }
 
 export function initials(name: string | null | undefined): string {
-  if (!name) return 'U'
+  if (!name) return '?'
   const parts = name.replace(/^(Dra?\.)\s+/i, '').trim().split(/\s+/)
-  return `${parts[0]?.[0] ?? ''}${parts.length > 1 ? parts[parts.length - 1][0] : ''}`.toUpperCase() || 'U'
+  return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase() || '?'
 }
 
-const AVATAR_TONES = ['avatar-blue', 'avatar-mint', 'avatar-lavender', 'avatar-peach']
-export function avatarTone(seed: string): string {
+/** "Dra. Laura Gómez" → "Dra. Gómez"; "Laura Gómez" → "Laura". */
+export function shortName(name: string | null | undefined): string {
+  if (!name) return ''
+  const title = name.match(/^(Dra?\.)\s+/i)?.[1]
+  const parts = name.replace(/^(Dra?\.)\s+/i, '').trim().split(/\s+/)
+  return title ? `${title} ${parts[parts.length - 1]}` : parts[0]
+}
+
+const AVATAR_COLORS = ['#6EE7B7', '#7DD3FC', '#A7F3D0', '#BAE6FD', '#99F6E4', '#C7D2FE', '#FDE68A', '#A5F3FC']
+
+export function avatarColor(seed: string): string {
   let hash = 0
   for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return AVATAR_TONES[hash % AVATAR_TONES.length]
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length]
 }
 
-export const roleLabels: Record<RoleCode, string> = {
-  administrador: 'Administrador',
-  doctor: 'Doctor',
-  paciente: 'Paciente',
-  cuidador: 'Cuidador',
+export function greeting(date: Date = new Date()): string {
+  const h = date.getHours()
+  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
 }
 
-export const severityLabels: Record<Severity, string> = {
-  info: 'Informativa',
-  attention: 'Atención',
-  urgent: 'Urgente',
-}
+export const statusLabel: Record<PatientStatus, string> = { estable: 'Estable', atencion: 'Atención', urgente: 'Urgente' }
+export const statusTone: Record<PatientStatus, 'green' | 'yellow' | 'red'> = { estable: 'green', atencion: 'yellow', urgente: 'red' }
+export const severityLabel: Record<Severity, string> = { urgent: 'Urgente', attention: 'Atención', info: 'Informativa' }
+export const severityPill: Record<Severity, string> = { urgent: 'urg', attention: 'att', info: 'info' }
 
-export const severityClass: Record<Severity, string> = {
-  info: 'status-blue',
-  attention: 'status-peach',
-  urgent: 'status-red',
-}
-
-export const effluentLabels: Record<Effluent, string> = {
-  claro: 'Claro',
-  turbio: 'Turbio',
-  sanguinolento: 'Con sangre',
-  fibrina: 'Con fibrina',
-}
-
-export const effluentClass: Record<Effluent, string> = {
-  claro: 'status-mint',
-  turbio: 'status-red',
-  sanguinolento: 'status-peach',
-  fibrina: 'status-lavender',
-}
-
-export const concentrationLabels: Record<Concentration, string> = {
-  '1.5': 'Glucosa 1.5 %',
-  '2.5': 'Glucosa 2.5 %',
-  '4.25': 'Glucosa 4.25 %',
-  icodextrina: 'Icodextrina',
-}
-
-export const invitationStatusClass: Record<string, string> = {
-  pendiente: 'status-blue',
-  usada: 'status-mint',
-  vencida: 'status-peach',
-  revocada: 'status-lavender',
-}
-
-export function todayISO(): string {
-  const now = new Date()
-  const offset = now.getTimezoneOffset() * 60000
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10)
-}
-
-export const alertStatusLabels: Record<string, string> = {
-  nueva: 'Nueva',
-  leida: 'Leída',
-  atendida: 'Atendida',
-}
-
-export const alertStatusClass: Record<string, string> = {
-  nueva: 'status-blue',
-  leida: 'status-lavender',
-  atendida: 'status-mint',
-}
-
-export const invitationStatusLabels: Record<string, string> = {
-  pendiente: 'Pendiente',
-  usada: 'Usada',
-  vencida: 'Vencida',
-  revocada: 'Revocada',
-}
-
-/** Descarga filas como CSV (separador `;` y BOM para que Excel en español lo abra bien). */
-export function downloadCsv(filename: string, head: string[], rows: (string | number | null | undefined)[][]): void {
-  const cell = (value: string | number | null | undefined) => {
-    const text = value === null || value === undefined ? '' : String(value)
-    return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
-  const csv = [head, ...rows].map((row) => row.map(cell).join(';')).join('\r\n')
-  const url = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
+export function modalityLabel(value: string | null | undefined): string {
+  if (value === 'DPA') return 'DPA (cicladora nocturna)'
+  if (value === 'DPCA') return 'DPCA'
+  return 'Sin plan'
 }
