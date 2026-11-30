@@ -17,3 +17,4 @@ referencing==0.37.0
 rpds-py==2026.9.1
 jsonschema-specifications==2025.9.1
 djangorestframework-simplejwt==5.5.1
+gunicorn==23.0.0
