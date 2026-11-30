@@ -6,9 +6,10 @@ Proyecto de tesis, Instituto Dominicano Americano.
 | Carpeta | Contenido | Responsable |
 |---|---|---|
 | `backend/` | API y base de datos (Python, Django) | Backend |
-| `web/` | Panel de doctores y administración | Web |
+| `../front-Dialysis_helper/` | Panel de doctores y administración (Next.js). Ver su `README.md` | Web |
+| `web/` | Reservada; el panel vive hoy en `front-Dialysis_helper/` | Web |
 | `mobile/` | App para pacientes y cuidadores (React Native) | Móvil |
-| `docs/` | Documentación y contrato de la API (`openapi.yaml`) | Todos |
+| `docs/` | Contrato (`openapi.yaml`), referencia (`API.md`), análisis (`ANALISIS.md`) y prompt para Claude Code (`PROMPT_CLAUDE_CODE.md`) | Todos |
 
 ## Requisitos
 
@@ -45,9 +46,33 @@ Cuando veas `Starting development server`, comprueba:
 | `make lint` / `make format` | Revisa / formatea el código |
 | `make makemigrations` / `make migrate` | Crea / aplica migraciones |
 | `make superuser` | Crea un administrador para `/admin` |
+| `make seed` | Crea cuentas y registros **sintéticos** de prueba |
 | `make openapi` | Regenera `docs/openapi.yaml` |
 
 Para borrar también los datos de la base: `docker compose down -v`.
+
+## Qué ofrece la API
+
+| Módulo | Prefijo | Incluye |
+|---|---|---|
+| Sistema | `/api/` | Salud, esquema OpenAPI y Swagger |
+| Acceso y perfiles | `/api/accounts/` | Login JWT, perfil, contraseña, invitaciones, consentimiento, usuarios, doctores |
+| Seguimiento clínico | `/api/clinical/` | Pacientes, intercambios, signos vitales, líquidos, síntomas, prescripción, rangos, alertas, resumen del día, historial, panel |
+
+Detalle por ruta, permisos por rol y códigos de error en [`docs/API.md`](docs/API.md).
+
+## Datos de prueba
+
+`make seed` crea un doctor, un administrador, 5 pacientes con 14 días de registros, un cuidador y
+algunas alertas. Todas las cuentas usan la clave `DemoDP-2026!`:
+
+- `doctora@demo.dphogar.local` (doctor)
+- `admin@demo.dphogar.local` (administrador)
+- `paciente1@demo.dphogar.local` (paciente)
+- `cuidador@demo.dphogar.local` (cuidador de paciente1)
+
+Para empezar de cero: `docker compose run --rm backend python manage.py seed_demo --reset`.
+Son datos inventados; nunca cargues datos de pacientes reales.
 
 ## Para quien hace web o móvil
 

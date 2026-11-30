@@ -1,9 +1,1865 @@
 openapi: 3.0.3
 info:
   title: DP-Hogar API
-  version: 0.1.0
+  version: 1.0.0
   description: API de la plataforma de seguimiento de dialisis peritoneal domiciliaria.
 paths:
+  /api/accounts/consents/:
+    get:
+      operationId: accounts_consents_list
+      description: Historial y aceptación del consentimiento. Aceptan el paciente
+        o su cuidador.
+      parameters:
+      - in: query
+        name: paciente
+        schema:
+          type: string
+          format: uuid
+        description: Filtra por paciente
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - consentimiento
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConsentList'
+          description: ''
+    post:
+      operationId: accounts_consents_create
+      description: Historial y aceptación del consentimiento. Aceptan el paciente
+        o su cuidador.
+      tags:
+      - consentimiento
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConsentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConsentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consent'
+          description: ''
+  /api/accounts/consents/current/:
+    get:
+      operationId: accounts_consents_current_retrieve
+      parameters:
+      - in: query
+        name: paciente
+        schema:
+          type: string
+        description: Obligatorio salvo paciente
+      tags:
+      - consentimiento
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentStatus'
+          description: ''
+  /api/accounts/consents/withdraw/:
+    post:
+      operationId: accounts_consents_withdraw_create
+      description: Historial y aceptación del consentimiento. Aceptan el paciente
+        o su cuidador.
+      tags:
+      - consentimiento
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientRefRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatientRefRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatientRefRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/accounts/doctors/:
+    get:
+      operationId: accounts_doctors_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - administracion
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDoctorListList'
+          description: ''
+  /api/accounts/invitations/:
+    get:
+      operationId: accounts_invitations_list
+      description: Invitaciones que crea un doctor (pacientes y cuidadores) o un administrador.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - invitaciones
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvitationList'
+          description: ''
+    post:
+      operationId: accounts_invitations_create
+      description: Invitaciones que crea un doctor (pacientes y cuidadores) o un administrador.
+      tags:
+      - invitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationCreated'
+          description: ''
+  /api/accounts/invitations/{id}/:
+    get:
+      operationId: accounts_invitations_retrieve
+      description: Invitaciones que crea un doctor (pacientes y cuidadores) o un administrador.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Invitación.
+        required: true
+      tags:
+      - invitaciones
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+          description: ''
+  /api/accounts/invitations/{id}/revoke/:
+    post:
+      operationId: accounts_invitations_revoke_create
+      description: Invitaciones que crea un doctor (pacientes y cuidadores) o un administrador.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Invitación.
+        required: true
+      tags:
+      - invitaciones
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+          description: ''
+  /api/accounts/invitations/activate/:
+    post:
+      operationId: accounts_invitations_activate_create
+      description: 'Errores: 404 invitation_invalid · 410 invitation_expired · 409
+        invitation_used · 409 email_taken · 400 validación de contraseña'
+      tags:
+      - invitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ActivationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ActivationRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/accounts/invitations/validate/:
+    post:
+      operationId: accounts_invitations_validate_create
+      description: 'Errores: 404 invitation_invalid · 410 invitation_expired · 409
+        invitation_used'
+      tags:
+      - invitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationCodeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationCodeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationCodeRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPreview'
+          description: ''
+  /api/accounts/logout/:
+    post:
+      operationId: accounts_logout_create
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '205':
+          description: No response body
+  /api/accounts/me/:
+    get:
+      operationId: accounts_me_retrieve
+      tags:
+      - accounts
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMe'
+          description: ''
+    patch:
+      operationId: accounts_me_partial_update
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserMeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserMeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserMeRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMe'
+          description: ''
+  /api/accounts/me/password/:
+    post:
+      operationId: accounts_me_password_create
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/accounts/roles/:
+    get:
+      operationId: accounts_roles_list
+      tags:
+      - accounts
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Role'
+          description: ''
+  /api/accounts/token/:
+    post:
+      operationId: accounts_token_create
+      description: Inicio de sesión con correo y contraseña. Devuelve access y refresh.
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomTokenObtainPairRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomTokenObtainPairRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomTokenObtainPairRequest'
+        required: true
+      responses:
+        '200':
+          description: No response body
+  /api/accounts/token/refresh/:
+    post:
+      operationId: accounts_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/accounts/users/:
+    get:
+      operationId: accounts_users_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: rol
+        schema:
+          type: string
+      tags:
+      - administracion
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserAdminList'
+          description: ''
+  /api/accounts/users/{id}/:
+    get:
+      operationId: accounts_users_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Usuario.
+        required: true
+      tags:
+      - administracion
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAdmin'
+          description: ''
+    patch:
+      operationId: accounts_users_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Usuario.
+        required: true
+      tags:
+      - administracion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserAdminRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserAdminRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserAdminRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAdmin'
+          description: ''
+  /api/clinical/alerts/:
+    get:
+      operationId: clinical_alerts_list
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: estado
+        schema:
+          type: string
+        description: pendiente (por defecto), atendida, todas
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: paciente
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: severidad
+        schema:
+          type: string
+        description: info, attention, urgent
+      tags:
+      - alertas
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAlertList'
+          description: ''
+  /api/clinical/alerts/{id}/:
+    get:
+      operationId: clinical_alerts_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Alerta.
+        required: true
+      tags:
+      - alertas
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+          description: ''
+  /api/clinical/alerts/{id}/attend/:
+    post:
+      operationId: clinical_alerts_attend_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Alerta.
+        required: true
+      tags:
+      - alertas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttendRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttendRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+          description: ''
+  /api/clinical/alerts/{id}/read/:
+    post:
+      operationId: clinical_alerts_read_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Alerta.
+        required: true
+      tags:
+      - alertas
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+          description: ''
+  /api/clinical/exchanges/:
+    get:
+      operationId: clinical_exchanges_list
+      description: Intercambios recientes de todos los pacientes visibles (vista 'Sesiones'
+        de la web).
+      parameters:
+      - in: query
+        name: aspecto
+        schema:
+          type: string
+        description: claro, turbio, sanguinolento, fibrina
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: paciente
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - intercambios
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExchangeList'
+          description: ''
+  /api/clinical/me/dashboard/:
+    get:
+      operationId: clinical_me_dashboard_retrieve
+      description: 'Atajo para la app del paciente: su propio resumen del día.'
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
+  /api/clinical/patients/:
+    get:
+      operationId: clinical_patients_list
+      description: |-
+        Pacientes visibles para el usuario según su rol.
+
+        Doctor: sus pacientes. Administrador: todos. Paciente: él mismo. Cuidador: a quienes cuida.
+      parameters:
+      - in: query
+        name: activo
+        schema:
+          type: boolean
+      - in: query
+        name: con_alertas
+        schema:
+          type: boolean
+        description: Solo con alertas pendientes
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Busca por nombre o correo
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPatientListList'
+          description: ''
+  /api/clinical/patients/{patient_pk}/exchanges/:
+    get:
+      operationId: clinical_patients_exchanges_list
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - intercambios
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExchangeList'
+          description: ''
+    post:
+      operationId: clinical_patients_exchanges_create
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - intercambios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exchange'
+          description: ''
+  /api/clinical/patients/{patient_pk}/exchanges/{id}/:
+    get:
+      operationId: clinical_patients_exchanges_retrieve
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - intercambios
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exchange'
+          description: ''
+    patch:
+      operationId: clinical_patients_exchanges_partial_update
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - intercambios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedExchangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedExchangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedExchangeRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exchange'
+          description: ''
+    delete:
+      operationId: clinical_patients_exchanges_destroy
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - intercambios
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/clinical/patients/{patient_pk}/fluids/:
+    get:
+      operationId: clinical_patients_fluids_list
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - liquidos
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFluidIntakeList'
+          description: ''
+    post:
+      operationId: clinical_patients_fluids_create
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - liquidos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FluidIntakeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FluidIntakeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FluidIntakeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FluidIntake'
+          description: ''
+  /api/clinical/patients/{patient_pk}/fluids/{id}/:
+    get:
+      operationId: clinical_patients_fluids_retrieve
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - liquidos
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FluidIntake'
+          description: ''
+    patch:
+      operationId: clinical_patients_fluids_partial_update
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - liquidos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFluidIntakeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFluidIntakeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFluidIntakeRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FluidIntake'
+          description: ''
+    delete:
+      operationId: clinical_patients_fluids_destroy
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - liquidos
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/clinical/patients/{patient_pk}/prescription/:
+    get:
+      operationId: clinical_patients_prescription_retrieve
+      description: Pauta de diálisis vigente. GET responde 204 si aún no se definió.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prescription'
+          description: ''
+    put:
+      operationId: clinical_patients_prescription_update
+      description: Pauta de diálisis vigente. GET responde 204 si aún no se definió.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrescriptionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrescriptionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrescriptionRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prescription'
+          description: ''
+    patch:
+      operationId: clinical_patients_prescription_partial_update
+      description: Pauta de diálisis vigente. GET responde 204 si aún no se definió.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPrescriptionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPrescriptionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPrescriptionRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prescription'
+          description: ''
+  /api/clinical/patients/{patient_pk}/symptoms/:
+    get:
+      operationId: clinical_patients_symptoms_list
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sintomas
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSymptomList'
+          description: ''
+    post:
+      operationId: clinical_patients_symptoms_create
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sintomas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SymptomRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SymptomRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SymptomRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Symptom'
+          description: ''
+  /api/clinical/patients/{patient_pk}/symptoms/{id}/:
+    get:
+      operationId: clinical_patients_symptoms_retrieve
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sintomas
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Symptom'
+          description: ''
+    patch:
+      operationId: clinical_patients_symptoms_partial_update
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sintomas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSymptomRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSymptomRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSymptomRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Symptom'
+          description: ''
+    delete:
+      operationId: clinical_patients_symptoms_destroy
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sintomas
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/clinical/patients/{patient_pk}/thresholds/:
+    get:
+      operationId: clinical_patients_thresholds_retrieve
+      description: Rangos de alerta del paciente. Los campos vacíos usan los valores
+        por defecto.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thresholds'
+          description: ''
+    put:
+      operationId: clinical_patients_thresholds_update
+      description: Rangos de alerta del paciente. Los campos vacíos usan los valores
+        por defecto.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThresholdsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ThresholdsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ThresholdsRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thresholds'
+          description: ''
+    patch:
+      operationId: clinical_patients_thresholds_partial_update
+      description: Rangos de alerta del paciente. Los campos vacíos usan los valores
+        por defecto.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedThresholdsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedThresholdsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedThresholdsRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thresholds'
+          description: ''
+  /api/clinical/patients/{patient_pk}/vitals/:
+    get:
+      operationId: clinical_patients_vitals_list
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - signos-vitales
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVitalSignList'
+          description: ''
+    post:
+      operationId: clinical_patients_vitals_create
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - signos-vitales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VitalSignRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VitalSignRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VitalSignRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VitalSign'
+          description: ''
+  /api/clinical/patients/{patient_pk}/vitals/{id}/:
+    get:
+      operationId: clinical_patients_vitals_retrieve
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - signos-vitales
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VitalSign'
+          description: ''
+    patch:
+      operationId: clinical_patients_vitals_partial_update
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - signos-vitales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedVitalSignRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedVitalSignRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedVitalSignRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VitalSign'
+          description: ''
+    delete:
+      operationId: clinical_patients_vitals_destroy
+      description: |-
+        Base de los registros que cargan el paciente o su cuidador.
+
+        - Leen: todos los que tienen acceso al paciente.
+        - Crean: paciente y cuidador, con el consentimiento vigente aceptado.
+        - Editan o borran: solo quien lo registró y dentro de la ventana de corrección.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - signos-vitales
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/clinical/patients/{id}/:
+    get:
+      operationId: clinical_patients_retrieve
+      description: |-
+        Pacientes visibles para el usuario según su rol.
+
+        Doctor: sus pacientes. Administrador: todos. Paciente: él mismo. Cuidador: a quienes cuida.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Paciente.
+        required: true
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientDetail'
+          description: ''
+    patch:
+      operationId: clinical_patients_partial_update
+      description: |-
+        Pacientes visibles para el usuario según su rol.
+
+        Doctor: sus pacientes. Administrador: todos. Paciente: él mismo. Cuidador: a quienes cuida.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Paciente.
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPatientDetailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPatientDetailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPatientDetailRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientDetail'
+          description: ''
+  /api/clinical/patients/{id}/caregivers/{link_id}/deactivate/:
+    post:
+      operationId: clinical_patients_caregivers_deactivate_create
+      description: |-
+        Pacientes visibles para el usuario según su rol.
+
+        Doctor: sus pacientes. Administrador: todos. Paciente: él mismo. Cuidador: a quienes cuida.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Paciente.
+        required: true
+      - in: path
+        name: link_id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]+$
+        required: true
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/clinical/patients/{id}/dashboard/:
+    get:
+      operationId: clinical_patients_dashboard_retrieve
+      description: |-
+        Pacientes visibles para el usuario según su rol.
+
+        Doctor: sus pacientes. Administrador: todos. Paciente: él mismo. Cuidador: a quienes cuida.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Paciente.
+        required: true
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
+  /api/clinical/patients/{id}/history/:
+    get:
+      operationId: clinical_patients_history_list
+      description: |-
+        Pacientes visibles para el usuario según su rol.
+
+        Doctor: sus pacientes. Administrador: todos. Paciente: él mismo. Cuidador: a quienes cuida.
+      parameters:
+      - in: query
+        name: dias
+        schema:
+          type: integer
+        description: Días hacia atrás (1–90, por defecto 30)
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Paciente.
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHistoryPointList'
+          description: ''
+  /api/clinical/summary/:
+    get:
+      operationId: clinical_summary_retrieve
+      description: Métricas del día para el panel del doctor o del administrador.
+      tags:
+      - panel
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+          description: ''
   /api/health/:
     get:
       operationId: health_retrieve
@@ -21,6 +1877,551 @@ paths:
           description: ''
 components:
   schemas:
+    ActivationRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          maxLength: 20
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 150
+        telefono:
+          oneOf:
+          - type: string
+            pattern: ^[0-9+\-\s()]{0,20}$
+          - type: string
+            maxLength: 0
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        fecha_nacimiento:
+          type: string
+          format: date
+          nullable: true
+        especialidad:
+          type: string
+          maxLength: 150
+        centro:
+          type: string
+          maxLength: 150
+      required:
+      - codigo
+      - nombre
+      - password
+    Alert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        paciente:
+          type: string
+          format: uuid
+          readOnly: true
+        paciente_nombre:
+          type: string
+          readOnly: true
+        severidad:
+          allOf:
+          - $ref: '#/components/schemas/SeveridadEnum'
+          readOnly: true
+        severidad_display:
+          type: string
+          readOnly: true
+        categoria:
+          allOf:
+          - $ref: '#/components/schemas/CategoriaEnum'
+          readOnly: true
+        mensaje:
+          type: string
+          readOnly: true
+        origen_tipo:
+          type: string
+          readOnly: true
+        origen_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        estado:
+          type: string
+          readOnly: true
+        leida_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        atendida_por_nombre:
+          type: string
+          readOnly: true
+        atendida_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        nota_atencion:
+          type: string
+          readOnly: true
+        creada_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atendida_en
+      - atendida_por_nombre
+      - categoria
+      - creada_en
+      - estado
+      - id
+      - leida_en
+      - mensaje
+      - nota_atencion
+      - origen_id
+      - origen_tipo
+      - paciente
+      - paciente_nombre
+      - severidad
+      - severidad_display
+    AspectoEfluenteEnum:
+      enum:
+      - claro
+      - turbio
+      - sanguinolento
+      - fibrina
+      type: string
+      description: |-
+        * `claro` - Claro
+        * `turbio` - Turbio
+        * `sanguinolento` - Con sangre
+        * `fibrina` - Con fibrina
+    AttendRequest:
+      type: object
+      properties:
+        nota:
+          type: string
+          maxLength: 2000
+    CaregiverLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        correo:
+          type: string
+          readOnly: true
+        telefono:
+          type: string
+          readOnly: true
+        relacion:
+          type: string
+          maxLength: 50
+        activo:
+          type: boolean
+        fecha_inicio:
+          type: string
+          format: date
+      required:
+      - correo
+      - fecha_inicio
+      - id
+      - nombre
+      - relacion
+      - telefono
+    CaregiverLinkRequest:
+      type: object
+      properties:
+        relacion:
+          type: string
+          minLength: 1
+          maxLength: 50
+        activo:
+          type: boolean
+        fecha_inicio:
+          type: string
+          format: date
+      required:
+      - fecha_inicio
+      - relacion
+    CategoriaEnum:
+      enum:
+      - signos_vitales
+      - intercambio
+      - sintoma
+      - liquidos
+      - adherencia
+      type: string
+      description: |-
+        * `signos_vitales` - Signos vitales
+        * `intercambio` - Intercambio
+        * `sintoma` - Síntoma
+        * `liquidos` - Líquidos
+        * `adherencia` - Adherencia
+    ConcentracionEnum:
+      enum:
+      - '1.5'
+      - '2.5'
+      - '4.25'
+      - icodextrina
+      type: string
+      description: |-
+        * `1.5` - Glucosa 1.5 %
+        * `2.5` - Glucosa 2.5 %
+        * `4.25` - Glucosa 4.25 %
+        * `icodextrina` - Icodextrina 7.5 %
+    Consent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        paciente:
+          type: string
+          format: uuid
+        version:
+          type: string
+        aceptado_por_nombre:
+          type: string
+          readOnly: true
+        aceptado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        retirado_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - aceptado_en
+      - aceptado_por_nombre
+      - id
+      - retirado_en
+      - version
+    ConsentRequest:
+      type: object
+      properties:
+        paciente:
+          type: string
+          format: uuid
+        version:
+          type: string
+          minLength: 1
+      required:
+      - version
+    ConsentStatus:
+      type: object
+      properties:
+        paciente:
+          type: string
+          format: uuid
+        version_vigente:
+          type: string
+        aceptado:
+          type: boolean
+        aceptado_en:
+          type: string
+          format: date-time
+          nullable: true
+        aceptado_por:
+          type: string
+          nullable: true
+      required:
+      - aceptado
+      - aceptado_en
+      - aceptado_por
+      - paciente
+      - version_vigente
+    CustomTokenObtainPairRequest:
+      type: object
+      properties:
+        correo:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - correo
+      - password
+    Dashboard:
+      type: object
+      properties:
+        paciente:
+          type: object
+          additionalProperties: {}
+        fecha:
+          type: string
+          format: date
+        intercambios:
+          type: object
+          additionalProperties: {}
+        peso:
+          type: object
+          additionalProperties: {}
+        peso_semana:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        presion:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        temperatura_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        balance_ml:
+          type: integer
+        liquidos:
+          type: object
+          additionalProperties: {}
+        pendiente:
+          type: string
+          nullable: true
+        alertas:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        consentimiento_vigente:
+          type: boolean
+      required:
+      - alertas
+      - balance_ml
+      - consentimiento_vigente
+      - fecha
+      - intercambios
+      - liquidos
+      - paciente
+      - pendiente
+      - peso
+      - peso_semana
+      - presion
+      - temperatura_c
+    DoctorList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        correo:
+          type: string
+          readOnly: true
+        especialidad:
+          type: string
+          maxLength: 150
+        centro:
+          type: string
+          maxLength: 150
+        pacientes:
+          type: integer
+          readOnly: true
+          description: Pacientes activos a su cargo.
+      required:
+      - correo
+      - id
+      - nombre
+      - pacientes
+    DoctorProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        especialidad:
+          type: string
+          maxLength: 150
+        centro:
+          type: string
+          maxLength: 150
+      required:
+      - id
+    DoctorRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        especialidad:
+          type: string
+          maxLength: 150
+        centro:
+          type: string
+          maxLength: 150
+      required:
+      - id
+      - nombre
+    DoctorRefRequest:
+      type: object
+      properties:
+        especialidad:
+          type: string
+          maxLength: 150
+        centro:
+          type: string
+          maxLength: 150
+    Exchange:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        fecha_hora:
+          type: string
+          format: date-time
+        registrado_por_nombre:
+          type: string
+          readOnly: true
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        paciente:
+          type: string
+          format: uuid
+          readOnly: true
+        paciente_nombre:
+          type: string
+          readOnly: true
+        concentracion:
+          $ref: '#/components/schemas/ConcentracionEnum'
+        volumen_infundido_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        volumen_drenado_ml:
+          type: integer
+          maximum: 6000
+          minimum: 0
+        balance_ml:
+          type: integer
+          readOnly: true
+        aspecto_efluente:
+          $ref: '#/components/schemas/AspectoEfluenteEnum'
+        notas:
+          type: string
+      required:
+      - balance_ml
+      - concentracion
+      - creado_en
+      - fecha_hora
+      - id
+      - paciente
+      - paciente_nombre
+      - registrado_por_nombre
+      - volumen_drenado_ml
+      - volumen_infundido_ml
+    ExchangeRequest:
+      type: object
+      properties:
+        fecha_hora:
+          type: string
+          format: date-time
+        concentracion:
+          $ref: '#/components/schemas/ConcentracionEnum'
+        volumen_infundido_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        volumen_drenado_ml:
+          type: integer
+          maximum: 6000
+          minimum: 0
+        aspecto_efluente:
+          $ref: '#/components/schemas/AspectoEfluenteEnum'
+        notas:
+          type: string
+      required:
+      - concentracion
+      - fecha_hora
+      - volumen_drenado_ml
+      - volumen_infundido_ml
+    FluidIntake:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        fecha_hora:
+          type: string
+          format: date-time
+        registrado_por_nombre:
+          type: string
+          readOnly: true
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        tipo:
+          $ref: '#/components/schemas/FluidIntakeTipoEnum'
+        cantidad_ml:
+          type: integer
+          maximum: 5000
+          minimum: 1
+        descripcion:
+          type: string
+          maxLength: 200
+      required:
+      - cantidad_ml
+      - creado_en
+      - fecha_hora
+      - id
+      - registrado_por_nombre
+    FluidIntakeRequest:
+      type: object
+      properties:
+        fecha_hora:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/FluidIntakeTipoEnum'
+        cantidad_ml:
+          type: integer
+          maximum: 5000
+          minimum: 1
+        descripcion:
+          type: string
+          maxLength: 200
+      required:
+      - cantidad_ml
+      - fecha_hora
+    FluidIntakeTipoEnum:
+      enum:
+      - agua
+      - bebida
+      - alimento
+      - otro
+      type: string
+      description: |-
+        * `agua` - Agua
+        * `bebida` - Otra bebida
+        * `alimento` - Alimento con líquido
+        * `otro` - Otro
     Health:
       type: object
       properties:
@@ -28,3 +2429,1432 @@ components:
           type: string
       required:
       - status
+    HistoryPoint:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+        peso_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        sistolica:
+          type: integer
+          nullable: true
+        diastolica:
+          type: integer
+          nullable: true
+        balance_ml:
+          type: integer
+        intercambios:
+          type: integer
+        liquidos_ml:
+          type: integer
+      required:
+      - balance_ml
+      - diastolica
+      - fecha
+      - intercambios
+      - liquidos_ml
+      - peso_kg
+      - sistolica
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        correo:
+          type: string
+          format: email
+          maxLength: 254
+        nombre:
+          type: string
+          maxLength: 150
+        rol_destino:
+          type: string
+        paciente:
+          type: string
+          format: uuid
+          nullable: true
+        paciente_nombre:
+          type: string
+          readOnly: true
+        relacion:
+          type: string
+          maxLength: 50
+        estado:
+          type: string
+          readOnly: true
+        creada_por_nombre:
+          type: string
+          readOnly: true
+        creada_en:
+          type: string
+          format: date-time
+          readOnly: true
+        expira_en:
+          type: string
+          format: date-time
+          readOnly: true
+        usada_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revocada_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - correo
+      - creada_en
+      - creada_por_nombre
+      - estado
+      - expira_en
+      - id
+      - paciente_nombre
+      - revocada_en
+      - rol_destino
+      - usada_en
+    InvitationCodeRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          maxLength: 20
+      required:
+      - codigo
+    InvitationCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        correo:
+          type: string
+          format: email
+          maxLength: 254
+        nombre:
+          type: string
+          maxLength: 150
+        rol_destino:
+          type: string
+        paciente:
+          type: string
+          format: uuid
+          nullable: true
+        paciente_nombre:
+          type: string
+          readOnly: true
+        relacion:
+          type: string
+          maxLength: 50
+        estado:
+          type: string
+          readOnly: true
+        creada_por_nombre:
+          type: string
+          readOnly: true
+        creada_en:
+          type: string
+          format: date-time
+          readOnly: true
+        expira_en:
+          type: string
+          format: date-time
+          readOnly: true
+        usada_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revocada_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        codigo:
+          type: string
+          readOnly: true
+          description: Solo se muestra una vez.
+      required:
+      - codigo
+      - correo
+      - creada_en
+      - creada_por_nombre
+      - estado
+      - expira_en
+      - id
+      - paciente_nombre
+      - revocada_en
+      - rol_destino
+      - usada_en
+    InvitationPreview:
+      type: object
+      properties:
+        correo:
+          type: string
+          format: email
+        nombre:
+          type: string
+        rol_destino:
+          type: string
+        invitado_por:
+          type: string
+        centro:
+          type: string
+        paciente_nombre:
+          type: string
+          nullable: true
+        expira_en:
+          type: string
+          format: date-time
+      required:
+      - centro
+      - correo
+      - expira_en
+      - invitado_por
+      - nombre
+      - paciente_nombre
+      - rol_destino
+    InvitationRequest:
+      type: object
+      properties:
+        correo:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        nombre:
+          type: string
+          maxLength: 150
+        rol_destino:
+          type: string
+          minLength: 1
+        paciente:
+          type: string
+          format: uuid
+          nullable: true
+        relacion:
+          type: string
+          maxLength: 50
+      required:
+      - correo
+      - rol_destino
+    LogoutRequestRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    ModalidadEnum:
+      enum:
+      - DPCA
+      - DPA
+      type: string
+      description: |-
+        * `DPCA` - Diálisis peritoneal continua ambulatoria
+        * `DPA` - Diálisis peritoneal automatizada
+    PaginatedAlertList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alert'
+    PaginatedConsentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Consent'
+    PaginatedDoctorListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DoctorList'
+    PaginatedExchangeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Exchange'
+    PaginatedFluidIntakeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FluidIntake'
+    PaginatedHistoryPointList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryPoint'
+    PaginatedInvitationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitation'
+    PaginatedPatientListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PatientList'
+    PaginatedSymptomList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Symptom'
+    PaginatedUserAdminList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserAdmin'
+    PaginatedVitalSignList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VitalSign'
+    PasswordChangeRequest:
+      type: object
+      properties:
+        password_actual:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password_nueva:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password_actual
+      - password_nueva
+    PatchedExchangeRequest:
+      type: object
+      properties:
+        fecha_hora:
+          type: string
+          format: date-time
+        concentracion:
+          $ref: '#/components/schemas/ConcentracionEnum'
+        volumen_infundido_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        volumen_drenado_ml:
+          type: integer
+          maximum: 6000
+          minimum: 0
+        aspecto_efluente:
+          $ref: '#/components/schemas/AspectoEfluenteEnum'
+        notas:
+          type: string
+    PatchedFluidIntakeRequest:
+      type: object
+      properties:
+        fecha_hora:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/FluidIntakeTipoEnum'
+        cantidad_ml:
+          type: integer
+          maximum: 5000
+          minimum: 1
+        descripcion:
+          type: string
+          maxLength: 200
+    PatchedPatientDetailRequest:
+      type: object
+      properties:
+        fecha_nacimiento:
+          type: string
+          format: date
+          nullable: true
+        activo:
+          type: boolean
+        doctor_id:
+          type: string
+          format: uuid
+          writeOnly: true
+          nullable: true
+    PatchedPrescriptionRequest:
+      type: object
+      properties:
+        modalidad:
+          $ref: '#/components/schemas/ModalidadEnum'
+        intercambios_por_dia:
+          type: integer
+          maximum: 8
+          minimum: 1
+        horarios: {}
+        volumen_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        concentracion:
+          $ref: '#/components/schemas/ConcentracionEnum'
+        limite_liquidos_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        notas:
+          type: string
+    PatchedSymptomRequest:
+      type: object
+      properties:
+        fecha_hora:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/SymptomTipoEnum'
+        intensidad:
+          type: integer
+          maximum: 10
+          minimum: 1
+        notas:
+          type: string
+    PatchedThresholdsRequest:
+      type: object
+      properties:
+        peso_min_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        peso_max_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        sistolica_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        sistolica_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        diastolica_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        diastolica_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        temperatura_max_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        glucosa_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        glucosa_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        balance_min_ml:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+    PatchedUserAdminRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 150
+        telefono:
+          type: string
+          maxLength: 20
+        rol:
+          type: string
+          minLength: 1
+        activo:
+          type: boolean
+    PatchedUserMeRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 150
+        telefono:
+          type: string
+          maxLength: 20
+    PatchedVitalSignRequest:
+      type: object
+      properties:
+        fecha_hora:
+          type: string
+          format: date-time
+        peso_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        presion_sistolica:
+          type: integer
+          maximum: 260
+          minimum: 50
+          nullable: true
+        presion_diastolica:
+          type: integer
+          maximum: 160
+          minimum: 30
+          nullable: true
+        frecuencia_cardiaca:
+          type: integer
+          maximum: 220
+          minimum: 30
+          nullable: true
+        temperatura_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        glucosa_mg_dl:
+          type: integer
+          maximum: 700
+          minimum: 20
+          nullable: true
+        notas:
+          type: string
+    PatientDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        correo:
+          type: string
+          readOnly: true
+        telefono:
+          type: string
+          readOnly: true
+        fecha_nacimiento:
+          type: string
+          format: date
+          nullable: true
+        edad:
+          type: integer
+          nullable: true
+          readOnly: true
+        activo:
+          type: boolean
+        doctor_nombre:
+          type: string
+          readOnly: true
+        alertas_pendientes:
+          type: integer
+          readOnly: true
+        alertas_urgentes:
+          type: integer
+          readOnly: true
+        ultimo_intercambio:
+          type: string
+          format: date-time
+          readOnly: true
+        consentimiento_vigente:
+          type: boolean
+          readOnly: true
+        doctor:
+          allOf:
+          - $ref: '#/components/schemas/DoctorRef'
+          readOnly: true
+        cuidadores:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaregiverLink'
+          readOnly: true
+        consentimiento:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+      required:
+      - alertas_pendientes
+      - alertas_urgentes
+      - consentimiento
+      - consentimiento_vigente
+      - correo
+      - cuidadores
+      - doctor
+      - doctor_nombre
+      - edad
+      - id
+      - nombre
+      - telefono
+      - ultimo_intercambio
+    PatientList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        correo:
+          type: string
+          readOnly: true
+        telefono:
+          type: string
+          readOnly: true
+        fecha_nacimiento:
+          type: string
+          format: date
+          nullable: true
+        edad:
+          type: integer
+          nullable: true
+          readOnly: true
+        activo:
+          type: boolean
+        doctor_nombre:
+          type: string
+          readOnly: true
+        alertas_pendientes:
+          type: integer
+          readOnly: true
+        alertas_urgentes:
+          type: integer
+          readOnly: true
+        ultimo_intercambio:
+          type: string
+          format: date-time
+          readOnly: true
+        consentimiento_vigente:
+          type: boolean
+          readOnly: true
+      required:
+      - alertas_pendientes
+      - alertas_urgentes
+      - consentimiento_vigente
+      - correo
+      - doctor_nombre
+      - edad
+      - id
+      - nombre
+      - telefono
+      - ultimo_intercambio
+    PatientProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        fecha_nacimiento:
+          type: string
+          format: date
+          nullable: true
+        activo:
+          type: boolean
+        doctor:
+          allOf:
+          - $ref: '#/components/schemas/DoctorProfile'
+          readOnly: true
+      required:
+      - doctor
+      - id
+    PatientRefRequest:
+      type: object
+      properties:
+        paciente:
+          type: string
+          format: uuid
+    Prescription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        modalidad:
+          $ref: '#/components/schemas/ModalidadEnum'
+        intercambios_por_dia:
+          type: integer
+          maximum: 8
+          minimum: 1
+        horarios: {}
+        volumen_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        concentracion:
+          $ref: '#/components/schemas/ConcentracionEnum'
+        limite_liquidos_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        notas:
+          type: string
+        actualizada_por_nombre:
+          type: string
+          readOnly: true
+        actualizada_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actualizada_en
+      - actualizada_por_nombre
+      - id
+    PrescriptionRequest:
+      type: object
+      properties:
+        modalidad:
+          $ref: '#/components/schemas/ModalidadEnum'
+        intercambios_por_dia:
+          type: integer
+          maximum: 8
+          minimum: 1
+        horarios: {}
+        volumen_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        concentracion:
+          $ref: '#/components/schemas/ConcentracionEnum'
+        limite_liquidos_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+        notas:
+          type: string
+    Role:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        codigo:
+          type: string
+          maxLength: 30
+        nombre:
+          type: string
+          maxLength: 50
+        descripcion:
+          type: string
+          nullable: true
+        activo:
+          type: boolean
+      required:
+      - codigo
+      - id
+      - nombre
+    RoleRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          maxLength: 30
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 50
+        descripcion:
+          type: string
+          nullable: true
+        activo:
+          type: boolean
+      required:
+      - codigo
+      - nombre
+    Session:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserMe'
+      required:
+      - access
+      - refresh
+      - user
+    SeveridadEnum:
+      enum:
+      - info
+      - attention
+      - urgent
+      type: string
+      description: |-
+        * `info` - Informativa
+        * `attention` - Atención
+        * `urgent` - Urgente
+    Summary:
+      type: object
+      properties:
+        pacientes_activos:
+          type: integer
+        intercambios_hoy:
+          type: integer
+        intercambios_esperados_hoy:
+          type: integer
+        adherencia_hoy_pct:
+          type: integer
+          nullable: true
+        pacientes_sin_registro_hoy:
+          type: integer
+        alertas_pendientes:
+          $ref: '#/components/schemas/_Alertas'
+      required:
+      - adherencia_hoy_pct
+      - alertas_pendientes
+      - intercambios_esperados_hoy
+      - intercambios_hoy
+      - pacientes_activos
+      - pacientes_sin_registro_hoy
+    Symptom:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        fecha_hora:
+          type: string
+          format: date-time
+        registrado_por_nombre:
+          type: string
+          readOnly: true
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        tipo:
+          $ref: '#/components/schemas/SymptomTipoEnum'
+        tipo_display:
+          type: string
+          readOnly: true
+        intensidad:
+          type: integer
+          maximum: 10
+          minimum: 1
+        notas:
+          type: string
+      required:
+      - creado_en
+      - fecha_hora
+      - id
+      - intensidad
+      - registrado_por_nombre
+      - tipo
+      - tipo_display
+    SymptomRequest:
+      type: object
+      properties:
+        fecha_hora:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/SymptomTipoEnum'
+        intensidad:
+          type: integer
+          maximum: 10
+          minimum: 1
+        notas:
+          type: string
+      required:
+      - fecha_hora
+      - intensidad
+      - tipo
+    SymptomTipoEnum:
+      enum:
+      - dolor_abdominal
+      - fiebre
+      - nauseas
+      - edema
+      - disnea
+      - mareo
+      - calambres
+      - orificio_salida
+      - otro
+      type: string
+      description: |-
+        * `dolor_abdominal` - Dolor abdominal
+        * `fiebre` - Fiebre o escalofríos
+        * `nauseas` - Náuseas o vómitos
+        * `edema` - Hinchazón (edema)
+        * `disnea` - Falta de aire
+        * `mareo` - Mareo
+        * `calambres` - Calambres
+        * `orificio_salida` - Problema en el orificio del catéter
+        * `otro` - Otro
+    Thresholds:
+      type: object
+      properties:
+        peso_min_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        peso_max_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        sistolica_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        sistolica_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        diastolica_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        diastolica_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        temperatura_max_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        glucosa_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        glucosa_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        balance_min_ml:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        actualizado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        efectivos:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - actualizado_en
+      - efectivos
+    ThresholdsRequest:
+      type: object
+      properties:
+        peso_min_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        peso_max_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        sistolica_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        sistolica_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        diastolica_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        diastolica_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        temperatura_max_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        glucosa_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        glucosa_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        balance_min_ml:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    UserAdmin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        correo:
+          type: string
+          format: email
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 150
+        telefono:
+          type: string
+          maxLength: 20
+        rol:
+          type: string
+        activo:
+          type: boolean
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Último inicio de sesión
+      required:
+      - correo
+      - id
+      - last_login
+      - nombre
+      - rol
+    UserMe:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        correo:
+          type: string
+          format: email
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 150
+        telefono:
+          type: string
+          maxLength: 20
+        rol:
+          allOf:
+          - $ref: '#/components/schemas/Role'
+          readOnly: true
+        activo:
+          type: boolean
+          readOnly: true
+        mfa_activo:
+          type: boolean
+          readOnly: true
+        perfil_doctor:
+          allOf:
+          - $ref: '#/components/schemas/DoctorProfile'
+          nullable: true
+          readOnly: true
+        perfil_paciente:
+          allOf:
+          - $ref: '#/components/schemas/PatientProfile'
+          nullable: true
+          readOnly: true
+      required:
+      - activo
+      - correo
+      - id
+      - mfa_activo
+      - nombre
+      - perfil_doctor
+      - perfil_paciente
+      - rol
+    VitalSign:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        fecha_hora:
+          type: string
+          format: date-time
+        registrado_por_nombre:
+          type: string
+          readOnly: true
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        peso_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        presion_sistolica:
+          type: integer
+          maximum: 260
+          minimum: 50
+          nullable: true
+        presion_diastolica:
+          type: integer
+          maximum: 160
+          minimum: 30
+          nullable: true
+        frecuencia_cardiaca:
+          type: integer
+          maximum: 220
+          minimum: 30
+          nullable: true
+        temperatura_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        glucosa_mg_dl:
+          type: integer
+          maximum: 700
+          minimum: 20
+          nullable: true
+        notas:
+          type: string
+      required:
+      - creado_en
+      - fecha_hora
+      - id
+      - registrado_por_nombre
+    VitalSignRequest:
+      type: object
+      properties:
+        fecha_hora:
+          type: string
+          format: date-time
+        peso_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        presion_sistolica:
+          type: integer
+          maximum: 260
+          minimum: 50
+          nullable: true
+        presion_diastolica:
+          type: integer
+          maximum: 160
+          minimum: 30
+          nullable: true
+        frecuencia_cardiaca:
+          type: integer
+          maximum: 220
+          minimum: 30
+          nullable: true
+        temperatura_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        glucosa_mg_dl:
+          type: integer
+          maximum: 700
+          minimum: 20
+          nullable: true
+        notas:
+          type: string
+      required:
+      - fecha_hora
+    _Alertas:
+      type: object
+      properties:
+        total:
+          type: integer
+        urgent:
+          type: integer
+        attention:
+          type: integer
+        info:
+          type: integer
+      required:
+      - attention
+      - info
+      - total
+      - urgent
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

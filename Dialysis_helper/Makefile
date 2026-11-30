@@ -1,4 +1,4 @@
-.PHONY: setup up down logs test lint format migrate makemigrations shell superuser openapi
+.PHONY: setup up down logs test lint format migrate makemigrations shell superuser openapi seed
 
 setup: ## Crea backend/.env a partir del ejemplo si no existe
 	@test -f backend/.env || cp backend/.env.example backend/.env
@@ -29,6 +29,9 @@ makemigrations: setup ## Crea migraciones nuevas
 
 shell: setup ## Consola de Django
 	docker compose run --rm backend python manage.py shell
+
+seed: setup ## Crea cuentas y registros SINTETICOS de prueba (ver README)
+	docker compose run --rm backend python manage.py seed_demo
 
 superuser: setup ## Crea un administrador para /admin
 	docker compose run --rm backend python manage.py createsuperuser

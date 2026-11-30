@@ -1,11 +1,11 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import './modules.css'
 
 export const metadata: Metadata = {
   title: 'Dialysis_helper | Gestión de diálisis',
-  description: 'Aplicación React para gestionar la integración de Dialysis_helper con su API clínica.',
-  generator: 'v0.app',
+  description: 'Panel web de DP-Hogar para el seguimiento domiciliario de pacientes en diálisis peritoneal.',
   icons: {
     icon: [
       {

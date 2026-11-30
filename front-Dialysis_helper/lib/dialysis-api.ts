@@ -22,8 +22,8 @@ export type UserProfile = {
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
-type ApiOptions = {
-  method?: 'GET' | 'POST' | 'PATCH'
+export type ApiOptions = {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
 }
 
@@ -36,14 +36,43 @@ function parsePayload(text: string): unknown {
   }
 }
 
+/** Error de la API con el código estable que devuelve el backend (por ejemplo `consent_required`). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string, readonly fields?: Record<string, string>) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+function firstText(value: unknown): string | null {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(firstText).find(Boolean) ?? null
+  if (value && typeof value === 'object') return Object.values(value).map(firstText).find(Boolean) ?? null
+  return null
+}
+
 function errorMessage(payload: unknown, status: number): string {
   if (payload && typeof payload === 'object') {
     const body = payload as Record<string, unknown>
     for (const key of ['detail', 'error', 'message']) {
       if (typeof body[key] === 'string') return body[key] as string
     }
+    const text = firstText(body.non_field_errors) ?? firstText(body)
+    if (text) return text
   }
   return `La API respondió con el estado HTTP ${status}.`
+}
+
+function toApiError(payload: unknown, status: number): ApiError {
+  const body = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {}
+  const fields: Record<string, string> = {}
+  for (const [key, value] of Object.entries(body)) {
+    if (!['detail', 'code', 'error'].includes(key)) {
+      const text = firstText(value)
+      if (text) fields[key] = text
+    }
+  }
+  return new ApiError(errorMessage(payload, status), status, typeof body.code === 'string' ? body.code : undefined, fields)
 }
 
 async function request(path: string, options: ApiOptions, access?: string): Promise<Response> {
@@ -66,7 +95,7 @@ export async function apiGet<T>(path: string): Promise<T> {
     throw new Error(`No se puede conectar con ${API_BASE_URL}. Comprueba que el backend esté activo y que CORS permita este frontend.`)
   }
   const payload = parsePayload(await response.text())
-  if (!response.ok) throw new Error(errorMessage(payload, response.status))
+  if (!response.ok) throw toApiError(payload, response.status)
   return payload as T
 }
 
@@ -109,7 +138,7 @@ export async function apiRequest<T>(
   }
 
   const payload = parsePayload(await response.text())
-  if (!response.ok) throw new Error(errorMessage(payload, response.status))
+  if (!response.ok) throw toApiError(payload, response.status)
   return payload as T
 }
 
@@ -121,7 +150,7 @@ export async function login(correo: string, password: string): Promise<AuthToken
     throw new Error(`No se puede conectar con ${API_BASE_URL}. Comprueba que el backend esté activo y que CORS permita este frontend.`)
   }
   const payload = parsePayload(await response.text()) as Partial<AuthTokens> | null
-  if (!response.ok) throw new Error(errorMessage(payload, response.status))
+  if (!response.ok) throw toApiError(payload, response.status)
   if (!payload?.access || !payload.refresh) throw new Error('La API no devolvió los tokens de sesión esperados.')
   return { access: payload.access, refresh: payload.refresh }
 }
