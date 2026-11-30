@@ -2,9 +2,8 @@ from django.urls import path
 
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .views import RoleListView, MeView
 from .authentication import CustomTokenObtainPairView
-from .views import RoleListView, MeView, LogoutView
+from .views import RoleListView, MeView, LogoutView, InvitationCreateView, InvitationValidateView, RegisterView
 
 
 urlpatterns = [
@@ -27,8 +26,17 @@ urlpatterns = [
         name="token-refresh"
     ),
     path(
-        "logout/", 
-        LogoutView.as_view(), 
+        "logout/",
+        LogoutView.as_view(),
         name="logout"
     ),
+
+    path(
+    "invitations/",
+    InvitationCreateView.as_view(),
+    name="invitation-create",
+    ),
+
+    path("invitations/validate/", InvitationValidateView.as_view(), name="invitation-validate"),
+    path("register/", RegisterView.as_view(), name="register"),
 ]
