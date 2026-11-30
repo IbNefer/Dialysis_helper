@@ -63,13 +63,20 @@ Detalle por ruta, permisos por rol y códigos de error en [`docs/API.md`](docs/A
 
 ## Datos de prueba
 
-`make seed` crea un doctor, un administrador, 5 pacientes con 14 días de registros, un cuidador y
-algunas alertas. Todas las cuentas usan la clave `DemoDP-2026!`:
+`make seed` crea los datos del prototipo del panel clínico: la Dra. Laura Gómez con 8 pacientes,
+30 días de registros, parámetros de alerta v1.2 y 5 alertas; un segundo doctor sin pacientes y un
+administrador. Todas las cuentas usan la clave `DemoDP-2026!`.
+
+Doctores y administrador entran al panel con **segundo factor**. En desarrollo agrega
+`MFA_DEMO_CODE=123456` a `backend/.env` (solo funciona con `DJANGO_DEBUG=True`) y usa ese código.
+
+- `doctora@demo.dphogar.local` (doctora, panel web)
+- `doctor2@demo.dphogar.local` (doctor sin pacientes, para probar permisos)
 
 - `doctora@demo.dphogar.local` (doctor)
 - `admin@demo.dphogar.local` (administrador)
-- `paciente1@demo.dphogar.local` (paciente)
-- `cuidador@demo.dphogar.local` (cuidador de paciente1)
+- `paciente1@demo.dphogar.local` … `paciente8@` (pacientes, app móvil)
+- `cuidador@demo.dphogar.local` (cuidadora de paciente1)
 
 Para empezar de cero: `docker compose run --rm backend python manage.py seed_demo --reset`.
 Son datos inventados; nunca cargues datos de pacientes reales.

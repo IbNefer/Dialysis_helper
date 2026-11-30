@@ -1,8 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenRefreshView
 
-from .authentication import CustomTokenObtainPairView
+from .authentication import LoginView, LogoutView, MfaSetupView, RefreshView, VerifyView
 from .views import (
     ConsentCurrentView,
     ConsentViewSet,
@@ -10,7 +9,6 @@ from .views import (
     InvitationActivateView,
     InvitationValidateView,
     InvitationViewSet,
-    LogoutView,
     MeView,
     PasswordChangeView,
     RoleListView,
@@ -29,8 +27,10 @@ urlpatterns = [
     path("me/", MeView.as_view(), name="user-me"),
     path("me/password/", PasswordChangeView.as_view(), name="user-password"),
     # Autenticación JWT
-    path("token/", CustomTokenObtainPairView.as_view(), name="token-obtain-pair"),
-    path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    path("token/", LoginView.as_view(), name="token-obtain-pair"),
+    path("token/verify/", VerifyView.as_view(), name="token-verify"),
+    path("token/refresh/", RefreshView.as_view(), name="token-refresh"),
+    path("mfa/setup/", MfaSetupView.as_view(), name="mfa-setup"),
     path("logout/", LogoutView.as_view(), name="logout"),
     # Invitaciones públicas (antes del router para que no las tome como detalle)
     path("invitations/validate/", InvitationValidateView.as_view(), name="invitation-validate"),

@@ -87,6 +87,12 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     mfa_activo = models.BooleanField(default=False)
 
+    # Secreto TOTP (base32). Solo lo usan doctores y administradores.
+    mfa_secreto = models.CharField(max_length=64, blank=True)
+
+    # Último paso de 30 s aceptado: impide reutilizar el mismo código.
+    mfa_ultimo_paso = models.BigIntegerField(null=True, blank=True)
+
     is_staff = models.BooleanField(default=False)
 
     objects = UserManager()
@@ -135,6 +141,15 @@ class Patient(models.Model):
     )
 
     fecha_nacimiento = models.DateField(null=True, blank=True)
+
+    class Sexo(models.TextChoices):
+        FEMENINO = "F", "Femenino"
+        MASCULINO = "M", "Masculino"
+        OTRO = "O", "Otro"
+
+    sexo = models.CharField(max_length=1, choices=Sexo.choices, blank=True)
+
+    fecha_inicio_dialisis = models.DateField(null=True, blank=True)
 
     activo = models.BooleanField(default=True)
 
@@ -264,3 +279,29 @@ class Consent(models.Model):
 
     def __str__(self):
         return f"Consentimiento de {self.paciente}"
+
+
+class OtpChallenge(models.Model):
+    """Paso intermedio del inicio de sesión del equipo de salud (contraseña ya verificada).
+
+    El cliente solo conoce el token en claro; aquí se guarda su hash. Si el usuario aún no
+    configuró su app de autenticación, `secreto_pendiente` guarda el secreto propuesto hasta
+    que confirme el primer código.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name="retos_mfa")
+    token_hash = models.CharField(max_length=64, unique=True)
+    secreto_pendiente = models.CharField(max_length=64, blank=True)
+    intentos = models.PositiveSmallIntegerField(default=0)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    expira_en = models.DateTimeField()
+    usado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "accounts_otp_challenge"
+        verbose_name = "Reto de segundo factor"
+        verbose_name_plural = "Retos de segundo factor"
+
+    def __str__(self):
+        return f"Reto MFA de {self.usuario}"

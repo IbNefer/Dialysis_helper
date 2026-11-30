@@ -286,6 +286,7 @@ paths:
   /api/accounts/logout/:
     post:
       operationId: accounts_logout_create
+      description: Invalida el refresh (cuerpo o cookie). Responde 205.
       tags:
       - accounts
       requestBody:
@@ -299,10 +300,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/LogoutRequestRequest'
-        required: true
       security:
-      - jwtAuth: []
-      - cookieAuth: []
+      - {}
       responses:
         '205':
           description: No response body
@@ -369,6 +368,33 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/accounts/mfa/setup/:
+    post:
+      operationId: accounts_mfa_setup_create
+      description: 'Errores: 401 mfa_challenge_invalid · 409 mfa_already_configured'
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChallengeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChallengeRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaSetup'
+          description: ''
   /api/accounts/roles/:
     get:
       operationId: accounts_roles_list
@@ -389,50 +415,85 @@ paths:
   /api/accounts/token/:
     post:
       operationId: accounts_token_create
-      description: Inicio de sesión con correo y contraseña. Devuelve access y refresh.
+      description: Paso 1. Paciente y cuidador reciben los tokens; el equipo de salud,
+        un reto MFA.
       tags:
       - accounts
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CustomTokenObtainPairRequest'
+              $ref: '#/components/schemas/LoginRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/CustomTokenObtainPairRequest'
+              $ref: '#/components/schemas/LoginRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/CustomTokenObtainPairRequest'
+              $ref: '#/components/schemas/LoginRequest'
         required: true
-      responses:
-        '200':
-          description: No response body
-  /api/accounts/token/refresh/:
-    post:
-      operationId: accounts_token_refresh_create
-      description: |-
-        Takes a refresh type JSON web token and returns an access type JSON web
-        token if the refresh token is valid.
-      tags:
-      - accounts
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TokenRefreshRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TokenRefreshRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TokenRefreshRequest'
-        required: true
+      security:
+      - {}
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenRefresh'
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/accounts/token/refresh/:
+    post:
+      operationId: accounts_token_refresh_create
+      description: Renueva el access. Cuerpo {refresh} (app) o cookie + CSRF (web).
+        Rota el refresh.
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefreshRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefreshRequestRequest'
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+          description: ''
+  /api/accounts/token/verify/:
+    post:
+      operationId: accounts_token_verify_create
+      description: 'El refresh llega en la cookie HttpOnly. Errores: 400 mfa_code_invalid
+        · 401 mfa_challenge_invalid · 401 mfa_too_many_attempts'
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerifyRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSession'
           description: ''
   /api/accounts/users/:
     get:
@@ -520,9 +581,80 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserAdmin'
           description: ''
+  /api/accounts/users/{id}/reset-mfa/:
+    post:
+      operationId: accounts_users_reset_mfa_create
+      description: Quita el segundo factor y cierra sus sesiones; en el próximo login
+        lo configura.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Usuario.
+        required: true
+      tags:
+      - administracion
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/audit/logs/:
+    get:
+      operationId: audit_logs_list
+      description: Bitácora de accesos y cambios a fichas de pacientes. Solo administradores.
+      parameters:
+      - in: query
+        name: accion
+        schema:
+          type: string
+        description: lectura, creacion, cambio, eliminacion
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: paciente
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: usuario
+        schema:
+          type: string
+      tags:
+      - auditoria
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogList'
+          description: ''
   /api/clinical/alerts/:
     get:
       operationId: clinical_alerts_list
+      description: |-
+        Alertas. El equipo las mueve entre nueva, revisada y atendida (o las reabre).
+
+        El paciente y su cuidador solo marcan que la leyeron (read/), sin cambiar ese estado.
       parameters:
       - in: query
         name: desde
@@ -533,12 +665,18 @@ paths:
         name: estado
         schema:
           type: string
-        description: pendiente (por defecto), atendida, todas
+        description: pendiente (no atendidas; por defecto), nueva, revisada, atendida,
+          todas
       - in: query
         name: hasta
         schema:
           type: string
         description: Fecha u hora ISO 8601 (incluida)
+      - in: query
+        name: orden
+        schema:
+          type: string
+        description: fecha (por defecto) o severidad
       - in: query
         name: paciente
         schema:
@@ -569,6 +707,10 @@ paths:
   /api/clinical/alerts/{id}/:
     get:
       operationId: clinical_alerts_retrieve
+      description: |-
+        Alertas. El equipo las mueve entre nueva, revisada y atendida (o las reabre).
+
+        El paciente y su cuidador solo marcan que la leyeron (read/), sin cambiar ese estado.
       parameters:
       - in: path
         name: id
@@ -589,9 +731,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/Alert'
           description: ''
+    patch:
+      operationId: clinical_alerts_partial_update
+      description: 'Cambia el estado del equipo: {estado: nueva|revisada|atendida,
+        accion?}.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este Alerta.
+        required: true
+      tags:
+      - alertas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertStateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertStateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertStateRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+          description: ''
   /api/clinical/alerts/{id}/attend/:
     post:
       operationId: clinical_alerts_attend_create
+      description: |-
+        Alertas. El equipo las mueve entre nueva, revisada y atendida (o las reabre).
+
+        El paciente y su cuidador solo marcan que la leyeron (read/), sin cambiar ese estado.
       parameters:
       - in: path
         name: id
@@ -626,6 +807,8 @@ paths:
   /api/clinical/alerts/{id}/read/:
     post:
       operationId: clinical_alerts_read_create
+      description: Lectura del paciente o cuidador en la app. No cambia el estado
+        del equipo.
       parameters:
       - in: path
         name: id
@@ -722,6 +905,16 @@ paths:
         schema:
           type: boolean
         description: Solo con alertas pendientes
+      - in: query
+        name: dias
+        schema:
+          type: integer
+        description: Período del cumplimiento (1–90, 7)
+      - in: query
+        name: estado
+        schema:
+          type: string
+        description: urgente, atencion, estable
       - name: page
         required: false
         in: query
@@ -733,6 +926,11 @@ paths:
         schema:
           type: string
         description: Busca por nombre o correo
+      - in: query
+        name: sin_registros
+        schema:
+          type: boolean
+        description: Sin registros en 48 h
       tags:
       - pacientes
       security:
@@ -744,6 +942,128 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedPatientListList'
+          description: ''
+  /api/clinical/patients/{patient_pk}/alert-params/:
+    get:
+      operationId: clinical_patients_alert_params_retrieve
+      description: Parámetros de alerta vigentes. PUT o PATCH crea una versión nueva
+        (1.0 → 1.1 → …).
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertParamsCurrent'
+          description: ''
+    put:
+      operationId: clinical_patients_alert_params_update
+      description: Parámetros de alerta vigentes. PUT o PATCH crea una versión nueva
+        (1.0 → 1.1 → …).
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertParamsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertParamsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertParamsRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertParamsCurrent'
+          description: ''
+    patch:
+      operationId: clinical_patients_alert_params_partial_update
+      description: Parámetros de alerta vigentes. PUT o PATCH crea una versión nueva
+        (1.0 → 1.1 → …).
+      parameters:
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertParamsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertParamsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertParamsRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertParamsCurrent'
+          description: ''
+  /api/clinical/patients/{patient_pk}/alert-params/versions/:
+    get:
+      operationId: clinical_patients_alert_params_versions_list
+      description: Historial de versiones de los parámetros de alerta, de la más nueva
+        a la más vieja.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: path
+        name: patient_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pacientes
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAlertParamsList'
           description: ''
   /api/clinical/patients/{patient_pk}/exchanges/:
     get:
@@ -1407,8 +1727,8 @@ paths:
   /api/clinical/patients/{patient_pk}/thresholds/:
     get:
       operationId: clinical_patients_thresholds_retrieve
-      description: Rangos de alerta del paciente. Los campos vacíos usan los valores
-        por defecto.
+      description: Rangos de alerta con los nombres antiguos (app móvil). Guardar
+        crea una versión nueva.
       parameters:
       - in: path
         name: patient_pk
@@ -1430,8 +1750,8 @@ paths:
           description: ''
     put:
       operationId: clinical_patients_thresholds_update
-      description: Rangos de alerta del paciente. Los campos vacíos usan los valores
-        por defecto.
+      description: Rangos de alerta con los nombres antiguos (app móvil). Guardar
+        crea una versión nueva.
       parameters:
       - in: path
         name: patient_pk
@@ -1464,8 +1784,8 @@ paths:
           description: ''
     patch:
       operationId: clinical_patients_thresholds_partial_update
-      description: Rangos de alerta del paciente. Los campos vacíos usan los valores
-        por defecto.
+      description: Rangos de alerta con los nombres antiguos (app móvil). Guardar
+        crea una versión nueva.
       parameters:
       - in: path
         name: patient_pk
@@ -1847,7 +2167,14 @@ paths:
   /api/clinical/summary/:
     get:
       operationId: clinical_summary_retrieve
-      description: Métricas del día para el panel del doctor o del administrador.
+      description: Indicadores del panel del doctor o del administrador para el período
+        elegido.
+      parameters:
+      - in: query
+        name: periodo
+        schema:
+          type: integer
+        description: 1 (hoy), 7 o 30 días
       tags:
       - panel
       security:
@@ -1859,6 +2186,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Summary'
+          description: ''
+  /api/clinical/summary/records-by-day/:
+    get:
+      operationId: clinical_summary_records_by_day_list
+      description: Registros recibidos por día de todos los pacientes visibles (gráfico
+        de cápsulas).
+      parameters:
+      - in: query
+        name: dias
+        schema:
+          type: integer
+        description: 1–30, por defecto 9
+      tags:
+      - panel
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RecordsByDay'
           description: ''
   /api/health/:
     get:
@@ -1877,6 +2229,18 @@ paths:
           description: ''
 components:
   schemas:
+    AccionEnum:
+      enum:
+      - lectura
+      - creacion
+      - cambio
+      - eliminacion
+      type: string
+      description: |-
+        * `lectura` - Lectura
+        * `creacion` - Creación
+        * `cambio` - Cambio
+        * `eliminacion` - Eliminación
     ActivationRequest:
       type: object
       properties:
@@ -1948,10 +2312,40 @@ components:
           format: uuid
           readOnly: true
           nullable: true
-        estado:
+        regla:
           type: string
           readOnly: true
+        regla_display:
+          type: string
+          readOnly: true
+        version_regla:
+          type: string
+          readOnly: true
+          description: Versión de AlertParams ('base' = por defecto)
+        repeticiones:
+          type: integer
+          readOnly: true
+        ultima_repeticion_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoAlertaEnum'
+          readOnly: true
         leida_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        leida_por_paciente:
+          type: boolean
+          readOnly: true
+        revisada_por_nombre:
+          type: string
+          readOnly: true
+        revisada_en:
           type: string
           format: date-time
           readOnly: true
@@ -1964,14 +2358,19 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        accion_tomada:
+          type: string
+          readOnly: true
         nota_atencion:
           type: string
           readOnly: true
+          description: Acción tomada
         creada_en:
           type: string
           format: date-time
           readOnly: true
       required:
+      - accion_tomada
       - atendida_en
       - atendida_por_nombre
       - categoria
@@ -1979,14 +2378,217 @@ components:
       - estado
       - id
       - leida_en
+      - leida_por_paciente
       - mensaje
       - nota_atencion
       - origen_id
       - origen_tipo
       - paciente
       - paciente_nombre
+      - regla
+      - regla_display
+      - repeticiones
+      - revisada_en
+      - revisada_por_nombre
       - severidad
       - severidad_display
+      - ultima_repeticion_en
+      - version_regla
+    AlertParams:
+      type: object
+      description: Parámetros de alerta. PUT/PATCH crea una versión nueva; nunca edita
+        una anterior.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+        presion_alta_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_alta_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_baja_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_baja_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        temperatura_max_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        ganancia_peso_48h_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          nullable: true
+        peso_min_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        peso_max_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        glucosa_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        glucosa_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        balance_min_ml:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        liquidos_activo:
+          type: boolean
+        limite_liquidos_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+          nullable: true
+        horarios_recordatorio: {}
+        alertas_activas: {}
+        creado_por_nombre:
+          type: string
+          readOnly: true
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - creado_en
+      - creado_por_nombre
+      - id
+      - version
+    AlertParamsCurrent:
+      type: object
+      description: 'Respuesta de GET alert-params/: la versión vigente y los valores
+        que se aplican.'
+      properties:
+        vigente:
+          allOf:
+          - $ref: '#/components/schemas/AlertParams'
+          nullable: true
+        version:
+          type: string
+          description: '''base'' si aún no tiene parámetros propios'
+        efectivos:
+          type: object
+          additionalProperties: {}
+        por_defecto:
+          type: object
+          additionalProperties: {}
+          description: Valores de EJEMPLO, no criterios clínicos
+      required:
+      - efectivos
+      - por_defecto
+      - version
+      - vigente
+    AlertParamsRequest:
+      type: object
+      description: Parámetros de alerta. PUT/PATCH crea una versión nueva; nunca edita
+        una anterior.
+      properties:
+        presion_alta_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_alta_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_baja_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_baja_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        temperatura_max_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        ganancia_peso_48h_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          nullable: true
+        peso_min_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        peso_max_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        glucosa_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        glucosa_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        balance_min_ml:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        liquidos_activo:
+          type: boolean
+        limite_liquidos_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+          nullable: true
+        horarios_recordatorio: {}
+        alertas_activas: {}
     AspectoEfluenteEnum:
       enum:
       - claro
@@ -2005,6 +2607,65 @@ components:
         nota:
           type: string
           maxLength: 2000
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        usuario:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        usuario_nombre:
+          type: string
+          readOnly: true
+        accion:
+          allOf:
+          - $ref: '#/components/schemas/AccionEnum'
+          readOnly: true
+        metodo:
+          type: string
+          readOnly: true
+        ruta:
+          type: string
+          readOnly: true
+        paciente:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        paciente_nombre:
+          type: string
+          readOnly: true
+        ip:
+          type: string
+          readOnly: true
+          nullable: true
+        estado_http:
+          type: integer
+          readOnly: true
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accion
+      - creado_en
+      - estado_http
+      - id
+      - ip
+      - metodo
+      - paciente
+      - paciente_nombre
+      - ruta
+      - usuario
+      - usuario_nombre
+    BlankEnum:
+      enum:
+      - ''
     CaregiverLink:
       type: object
       properties:
@@ -2065,6 +2726,14 @@ components:
         * `sintoma` - Síntoma
         * `liquidos` - Líquidos
         * `adherencia` - Adherencia
+    ChallengeRequest:
+      type: object
+      properties:
+        desafio:
+          type: string
+          minLength: 1
+      required:
+      - desafio
     ConcentracionEnum:
       enum:
       - '1.5'
@@ -2141,20 +2810,6 @@ components:
       - aceptado_por
       - paciente
       - version_vigente
-    CustomTokenObtainPairRequest:
-      type: object
-      properties:
-        correo:
-          type: string
-          writeOnly: true
-          minLength: 1
-        password:
-          type: string
-          writeOnly: true
-          minLength: 1
-      required:
-      - correo
-      - password
     Dashboard:
       type: object
       properties:
@@ -2283,6 +2938,26 @@ components:
         centro:
           type: string
           maxLength: 150
+    EstadoAlertaEnum:
+      enum:
+      - nueva
+      - revisada
+      - atendida
+      type: string
+      description: |-
+        * `nueva` - Nueva
+        * `revisada` - Revisada
+        * `atendida` - Atendida
+    EstadoPacienteEnum:
+      enum:
+      - urgente
+      - atencion
+      - estable
+      type: string
+      description: |-
+        * `urgente` - Urgente
+        * `atencion` - Atención
+        * `estable` - Estable
     Exchange:
       type: object
       properties:
@@ -2648,14 +3323,57 @@ components:
       required:
       - correo
       - rol_destino
+    LoginRequest:
+      type: object
+      properties:
+        correo:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - correo
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        access:
+          type: string
+          description: Solo paciente y cuidador
+        refresh:
+          type: string
+          description: Solo paciente y cuidador
+        mfa_requerido:
+          type: boolean
+        mfa_configurado:
+          type: boolean
+        desafio:
+          type: string
+          description: Token del reto MFA
+        expira_en:
+          type: string
+          format: date-time
     LogoutRequestRequest:
       type: object
       properties:
         refresh:
           type: string
           minLength: 1
+    MfaSetup:
+      type: object
+      properties:
+        secreto:
+          type: string
+        uri:
+          type: string
+        qr_svg:
+          type: string
       required:
-      - refresh
+      - qr_svg
+      - secreto
+      - uri
     ModalidadEnum:
       enum:
       - DPCA
@@ -2687,6 +3405,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Alert'
+    PaginatedAlertParamsList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertParams'
+    PaginatedAuditLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
     PaginatedConsentList:
       type: object
       required:
@@ -2931,6 +3695,90 @@ components:
       required:
       - password_actual
       - password_nueva
+    PatchedAlertParamsRequest:
+      type: object
+      description: Parámetros de alerta. PUT/PATCH crea una versión nueva; nunca edita
+        una anterior.
+      properties:
+        presion_alta_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_alta_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_baja_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        presion_baja_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        temperatura_max_c:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        ganancia_peso_48h_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          nullable: true
+        peso_min_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        peso_max_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        glucosa_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        glucosa_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        balance_min_ml:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        liquidos_activo:
+          type: boolean
+        limite_liquidos_ml:
+          type: integer
+          maximum: 5000
+          minimum: 100
+          nullable: true
+        horarios_recordatorio: {}
+        alertas_activas: {}
+    PatchedAlertStateRequest:
+      type: object
+      properties:
+        estado:
+          $ref: '#/components/schemas/EstadoAlertaEnum'
+        accion:
+          type: string
+          maxLength: 2000
     PatchedExchangeRequest:
       type: object
       properties:
@@ -2975,6 +3823,14 @@ components:
           nullable: true
         activo:
           type: boolean
+        sexo:
+          oneOf:
+          - $ref: '#/components/schemas/SexoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        fecha_inicio_dialisis:
+          type: string
+          format: date
+          nullable: true
         doctor_id:
           type: string
           format: uuid
@@ -3018,6 +3874,7 @@ components:
           type: string
     PatchedThresholdsRequest:
       type: object
+      description: Fachada del endpoint antiguo thresholds/ (app móvil) sobre AlertParams.
       properties:
         peso_min_kg:
           type: string
@@ -3031,27 +3888,19 @@ components:
           nullable: true
         sistolica_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         sistolica_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         diastolica_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         diastolica_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         temperatura_max_c:
           type: string
@@ -3060,21 +3909,14 @@ components:
           nullable: true
         glucosa_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         glucosa_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         balance_min_ml:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
           nullable: true
     PatchedUserAdminRequest:
       type: object
@@ -3168,6 +4010,41 @@ components:
         doctor_nombre:
           type: string
           readOnly: true
+        sexo:
+          oneOf:
+          - $ref: '#/components/schemas/SexoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        fecha_inicio_dialisis:
+          type: string
+          format: date
+          nullable: true
+        modalidad:
+          type: string
+          readOnly: true
+        cuidador:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoPacienteEnum'
+          readOnly: true
+          description: |-
+            Calculado en el servidor
+
+            * `urgente` - Urgente
+            * `atencion` - Atención
+            * `estable` - Estable
+        cumplimiento_pct:
+          type: integer
+          nullable: true
+          readOnly: true
+        ultimo_registro:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
         alertas_pendientes:
           type: integer
           readOnly: true
@@ -3201,14 +4078,19 @@ components:
       - consentimiento
       - consentimiento_vigente
       - correo
+      - cuidador
       - cuidadores
+      - cumplimiento_pct
       - doctor
       - doctor_nombre
       - edad
+      - estado
       - id
+      - modalidad
       - nombre
       - telefono
       - ultimo_intercambio
+      - ultimo_registro
     PatientList:
       type: object
       properties:
@@ -3238,6 +4120,41 @@ components:
         doctor_nombre:
           type: string
           readOnly: true
+        sexo:
+          oneOf:
+          - $ref: '#/components/schemas/SexoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        fecha_inicio_dialisis:
+          type: string
+          format: date
+          nullable: true
+        modalidad:
+          type: string
+          readOnly: true
+        cuidador:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EstadoPacienteEnum'
+          readOnly: true
+          description: |-
+            Calculado en el servidor
+
+            * `urgente` - Urgente
+            * `atencion` - Atención
+            * `estable` - Estable
+        cumplimiento_pct:
+          type: integer
+          nullable: true
+          readOnly: true
+        ultimo_registro:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
         alertas_pendientes:
           type: integer
           readOnly: true
@@ -3256,12 +4173,17 @@ components:
       - alertas_urgentes
       - consentimiento_vigente
       - correo
+      - cuidador
+      - cumplimiento_pct
       - doctor_nombre
       - edad
+      - estado
       - id
+      - modalidad
       - nombre
       - telefono
       - ultimo_intercambio
+      - ultimo_registro
     PatientProfile:
       type: object
       properties:
@@ -3347,6 +4269,33 @@ components:
           minimum: 100
         notas:
           type: string
+    RecordsByDay:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+        registros:
+          type: integer
+      required:
+      - fecha
+      - registros
+    RefreshRequestRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+    RefreshResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+          description: Solo si vino en el cuerpo
+      required:
+      - access
     Role:
       type: object
       properties:
@@ -3411,9 +4360,37 @@ components:
         * `info` - Informativa
         * `attention` - Atención
         * `urgent` - Urgente
+    SexoEnum:
+      enum:
+      - F
+      - M
+      - O
+      type: string
+      description: |-
+        * `F` - Femenino
+        * `M` - Masculino
+        * `O` - Otro
     Summary:
       type: object
       properties:
+        periodo_dias:
+          type: integer
+        pacientes_con_plan:
+          type: integer
+        sin_registros_48h:
+          type: integer
+        cumplimiento_promedio_pct:
+          type: integer
+          nullable: true
+        cumplimiento_anterior_pct:
+          type: integer
+          nullable: true
+        estado_pacientes:
+          $ref: '#/components/schemas/_EstadoPacientes'
+        alertas_urgentes_abiertas:
+          type: integer
+        alertas_por_atender:
+          $ref: '#/components/schemas/_Alertas'
         pacientes_activos:
           type: integer
         intercambios_hoy:
@@ -3430,10 +4407,18 @@ components:
       required:
       - adherencia_hoy_pct
       - alertas_pendientes
+      - alertas_por_atender
+      - alertas_urgentes_abiertas
+      - cumplimiento_anterior_pct
+      - cumplimiento_promedio_pct
+      - estado_pacientes
       - intercambios_esperados_hoy
       - intercambios_hoy
       - pacientes_activos
+      - pacientes_con_plan
       - pacientes_sin_registro_hoy
+      - periodo_dias
+      - sin_registros_48h
     Symptom:
       type: object
       properties:
@@ -3512,6 +4497,7 @@ components:
         * `otro` - Otro
     Thresholds:
       type: object
+      description: Fachada del endpoint antiguo thresholds/ (app móvil) sobre AlertParams.
       properties:
         peso_min_kg:
           type: string
@@ -3525,27 +4511,19 @@ components:
           nullable: true
         sistolica_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         sistolica_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         diastolica_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         diastolica_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         temperatura_max_c:
           type: string
@@ -3554,26 +4532,20 @@ components:
           nullable: true
         glucosa_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         glucosa_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         balance_min_ml:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
           nullable: true
         actualizado_en:
           type: string
           format: date-time
           readOnly: true
+          nullable: true
         efectivos:
           type: object
           additionalProperties: {}
@@ -3583,6 +4555,7 @@ components:
       - efectivos
     ThresholdsRequest:
       type: object
+      description: Fachada del endpoint antiguo thresholds/ (app móvil) sobre AlertParams.
       properties:
         peso_min_kg:
           type: string
@@ -3596,27 +4569,19 @@ components:
           nullable: true
         sistolica_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         sistolica_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         diastolica_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         diastolica_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         temperatura_max_c:
           type: string
@@ -3625,41 +4590,15 @@ components:
           nullable: true
         glucosa_min:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         glucosa_max:
           type: integer
-          maximum: 9223372036854775807
           minimum: 0
-          format: int64
           nullable: true
         balance_min_ml:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
           nullable: true
-    TokenRefresh:
-      type: object
-      properties:
-        access:
-          type: string
-          readOnly: true
-        refresh:
-          type: string
-      required:
-      - access
-      - refresh
-    TokenRefreshRequest:
-      type: object
-      properties:
-        refresh:
-          type: string
-          minLength: 1
-      required:
-      - refresh
     UserAdmin:
       type: object
       properties:
@@ -3739,6 +4678,19 @@ components:
       - perfil_doctor
       - perfil_paciente
       - rol
+    VerifyRequest:
+      type: object
+      properties:
+        desafio:
+          type: string
+          minLength: 1
+        codigo:
+          type: string
+          minLength: 1
+          pattern: ^\d{6}$
+      required:
+      - codigo
+      - desafio
     VitalSign:
       type: object
       properties:
@@ -3833,6 +4785,16 @@ components:
           type: string
       required:
       - fecha_hora
+    WebSession:
+      type: object
+      properties:
+        access:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserMe'
+      required:
+      - access
+      - user
     _Alertas:
       type: object
       properties:
@@ -3849,6 +4811,19 @@ components:
       - info
       - total
       - urgent
+    _EstadoPacientes:
+      type: object
+      properties:
+        estable:
+          type: integer
+        atencion:
+          type: integer
+        urgente:
+          type: integer
+      required:
+      - atencion
+      - estable
+      - urgente
   securitySchemes:
     cookieAuth:
       type: apiKey

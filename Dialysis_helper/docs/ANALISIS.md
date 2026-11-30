@@ -82,9 +82,24 @@ Todos los identificadores son UUID. Los registros guardan `registrado_por`, `fec
 4. **Códigos de invitación hasheados** (SHA-256) y mostrados una sola vez.
 5. **Ventana de corrección de 24 h** solo para quien hizo el registro: trazabilidad clínica.
 6. **Umbrales configurables por paciente** con valores por defecto marcados como ejemplo.
-7. **Tokens solo en memoria en la web** (decisión previa del equipo): recargar cierra sesión.
+7. **Sesión web: access en memoria, refresh en cookie HttpOnly** (cambia la decisión previa de
+   "tokens solo en memoria", que hacía que recargar la página cerrara la sesión). El refresh viaja
+   en la cookie `dph_refresh` (HttpOnly, `Secure` en producción, `SameSite=Lax`, ruta limitada a
+   `/api/accounts/`), así que JavaScript no puede leerlo. `token/refresh/` y `logout/` exigen el
+   token CSRF (cookie `csrftoken` + cabecera `X-CSRFToken`). La web llama a `/api/...` en su
+   mismo origen y Next lo reenvía al backend (rewrite), así la cookie funciona sin CORS. Recargar
+   ya no cierra la sesión; el cierre por inactividad sí. La app móvil no cambia: sigue
+   recibiendo y enviando el refresh en el cuerpo.
 8. **Prescripción inexistente → 204**, no 404, para que el cliente no lo trate como error.
 9. **La web no acepta el consentimiento**: el texto vive en la app móvil y debe leerse completo.
+10. **Segundo factor TOTP obligatorio para doctores y administradores** (pyotp + segno para el QR).
+    Pacientes y cuidadores entran solo con contraseña (app móvil). El código de demostración
+    `MFA_DEMO_CODE` solo funciona con `DJANGO_DEBUG=True`; hay prueba que lo verifica.
+11. **Parámetros de alerta versionados (`AlertParams`)**: cada guardado crea una versión nueva y
+    cada alerta guarda la versión aplicada. `ClinicalThresholds` quedó obsoleto (sus datos pasaron
+    a la v1.0 en la migración 0003) y `thresholds/` es una fachada para la app móvil.
+12. **Estado y cumplimiento se calculan en el servidor** (anotaciones SQL), para filtrar y ordenar
+    en la base. El cumplimiento es una **definición de prueba** en una sola función.
 
 ## 6. Contrato móvil ↔ backend
 
@@ -109,7 +124,7 @@ proyecto (español, snake_case, JWT). Al reemplazar el backend simulado hay que 
 |---|---|---|
 | Umbrales clínicos | Los valores por defecto no están validados por personal médico | Revisión con nefrología antes de piloto; documentar el origen de cada valor |
 | Notificaciones | Las alertas urgentes solo se ven al abrir el panel | Push (Expo) y correo al doctor para severidad `urgent` |
-| MFA | El campo `mfa_activo` existe sin implementación | TOTP para doctores y administradores |
+| MFA | Hecho (TOTP). El secreto se guarda en claro en la base | Cifrarlo en reposo (clave fuera de la base) antes de producción |
 | Auditoría | No hay registro de quién consultó qué ficha | Bitácora de accesos (requisito habitual en datos de salud) |
 | Recuperación de contraseña | No existe flujo | Enlace por correo con token de un solo uso |
 | Carpeta de la web | README dice `web/` pero el código está en `front-Dialysis_helper/` | Mover a `Dialysis_helper/web/` en un PR propio |
@@ -117,7 +132,8 @@ proyecto (español, snake_case, JWT). Al reemplazar el backend simulado hay que 
 | CI sin ejecutarse | `.github/` está en `Dialysis_helper/.github/`, pero la raíz del repositorio es la carpeta superior: GitHub no ve el workflow del backend | Mover `.github/` a la raíz y ajustar `paths` y `working-directory` a `Dialysis_helper/backend` |
 | Dos lockfiles | `package-lock.json` y `pnpm-lock.yaml` conviven | Quedarse con `pnpm-lock.yaml` (el proyecto declara `packageManager: pnpm`) |
 | Analítica de Vercel | `@vercel/analytics` se carga en producción en un panel con datos de salud | Quitarla o confirmar que no envía rutas ni datos clínicos |
-| Tokens en memoria | Recargar la página cierra sesión | Si molesta, refresh en cookie `HttpOnly` servida por el backend |
+| `ClinicalThresholds` | Tabla obsoleta que se conserva tras migrar a `AlertParams` | Borrarla en una migración propia cuando la app móvil use `alert-params/` |
+| Cumplimiento | Definición de prueba (`compliance_expression`) | Validarla con el equipo clínico |
 | Registro desde la web | Pacientes/cuidadores solo consultan en web | Intencional; los formularios están en la app |
 | Producción | `Dockerfile` usa `runserver` | Imagen con gunicorn, `DEBUG=False`, `SECURE_*`, backend de correo real |
 

@@ -127,7 +127,23 @@ def test_sintoma_intenso_es_urgente(client_for, caregiver, patient, consent):
     assert Alert.objects.get().severidad == "urgent"
 
 
-def test_liquidos_sobre_el_limite_alertan_una_vez(client_for, patient, consent):
+def test_liquidos_no_alertan_si_el_doctor_no_los_activo(client_for, patient, consent):
+    client = client_for(patient.usuario)
+    for _ in range(3):
+        client.post(
+            f"{base(patient)}/fluids/",
+            {"fecha_hora": timezone.now().isoformat(), "cantidad_ml": 600},
+            format="json",
+        )
+    assert not Alert.objects.filter(categoria="liquidos").exists()
+
+
+def test_liquidos_sobre_el_limite_alertan_una_vez(client_for, doctor, patient, consent):
+    client_for(doctor.usuario).put(
+        f"{base(patient)}/alert-params/",
+        {"liquidos_activo": True, "limite_liquidos_ml": 1000},
+        format="json",
+    )
     client = client_for(patient.usuario)
     for _ in range(3):
         client.post(
@@ -253,8 +269,12 @@ def test_paciente_marca_leida_pero_no_atiende(client_for, patient, consent):
         format="json",
     )
     alert_id = client.get("/api/clinical/alerts/").json()["results"][0]["id"]
-    assert client.post(f"/api/clinical/alerts/{alert_id}/read/").json()["estado"] == "leida"
+    read = client.post(f"/api/clinical/alerts/{alert_id}/read/").json()
+    # La lectura del paciente no cambia el flujo del equipo.
+    assert read["leida_por_paciente"] is True and read["estado"] == "nueva"
     assert client.post(f"/api/clinical/alerts/{alert_id}/attend/").status_code == 403
+    patch = client.patch(f"/api/clinical/alerts/{alert_id}/", {"estado": "atendida"})
+    assert patch.status_code == 403
 
 
 def test_feed_de_intercambios_del_doctor(client_for, doctor, patient, other_patient, consent):

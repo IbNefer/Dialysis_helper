@@ -5,16 +5,16 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
-from rest_framework import generics, mixins, serializers, status, viewsets
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import generics, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import TokenError
-from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import mfa
+from .authentication import challenge_payload
 from .models import Consent, Doctor, Invitation, Role, User
 from .permissions import ADMIN, CUIDADOR, PACIENTE, IsAdmin, IsDoctorOrAdmin, role_of
 from .serializers import (
@@ -68,34 +68,6 @@ class PasswordChangeView(APIView):
         request.user.set_password(serializer.validated_data["password_nueva"])
         request.user.save(update_fields=["password"])
         return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-class LogoutView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    @extend_schema(
-        request=inline_serializer("LogoutRequest", {"refresh": serializers.CharField()}),
-        responses={205: None},
-        tags=["accounts"],
-    )
-    def post(self, request):
-        refresh_token = request.data.get("refresh")
-        if not refresh_token:
-            return Response(
-                {"error": "El Refresh Token es obligatorio."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        try:
-            RefreshToken(refresh_token).blacklist()
-        except TokenError:
-            return Response(
-                {"error": "El Refresh Token no es válido o ya fue utilizado."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        return Response(
-            {"mensaje": "Sesión cerrada correctamente."},
-            status=status.HTTP_205_RESET_CONTENT,
-        )
 
 
 # --- Invitaciones (MOV-RF-001) ---------------------------------------------------------------
@@ -221,6 +193,9 @@ class InvitationActivateView(APIView):
             especialidad=data.get("especialidad", ""),
             centro=data.get("centro", ""),
         )
+        if mfa.requires_mfa(user):
+            # El equipo de salud configura su segundo factor antes de recibir la sesión.
+            return Response(challenge_payload(user), status=status.HTTP_201_CREATED)
         return Response(
             {**tokens_for(user), "user": UserMeSerializer(user).data},
             status=status.HTTP_201_CREATED,
@@ -324,7 +299,7 @@ class UserAdminViewSet(
 ):
     serializer_class = UserAdminSerializer
     permission_classes = [IsAdmin]
-    http_method_names = ["get", "patch", "head", "options"]
+    http_method_names = ["get", "patch", "post", "head", "options"]
 
     @extend_schema(parameters=[OpenApiParameter("rol", str), OpenApiParameter("q", str)])
     def list(self, request, *args, **kwargs):
@@ -345,6 +320,13 @@ class UserAdminViewSet(
         ):
             raise PermissionDenied("No puedes desactivar tu propia cuenta.")
         serializer.save()
+
+    @extend_schema(request=None, responses={204: None})
+    @action(detail=True, methods=["post"], url_path="reset-mfa")
+    def reset_mfa(self, request, pk=None):
+        """Quita el segundo factor y cierra sus sesiones; en el próximo login lo configura."""
+        mfa.reset_mfa(self.get_object())
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @extend_schema(tags=["administracion"])

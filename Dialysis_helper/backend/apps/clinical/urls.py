@@ -32,6 +32,7 @@ for prefix, viewset in RECORDS.items():
 
 urlpatterns = [
     path("summary/", views.SummaryView.as_view(), name="clinical-summary"),
+    path("summary/records-by-day/", views.RecordsByDayView.as_view(), name="records-by-day"),
     path("me/dashboard/", views.MyDashboardView.as_view(), name="my-dashboard"),
     path("exchanges/", views.ExchangeFeedView.as_view(), name="exchange-feed"),
     path(
@@ -43,6 +44,16 @@ urlpatterns = [
         "patients/<uuid:patient_pk>/thresholds/",
         views.ThresholdsView.as_view(),
         name="patient-thresholds",
+    ),
+    path(
+        "patients/<uuid:patient_pk>/alert-params/",
+        views.AlertParamsView.as_view(),
+        name="patient-alert-params",
+    ),
+    path(
+        "patients/<uuid:patient_pk>/alert-params/versions/",
+        views.AlertParamsVersionsView.as_view(),
+        name="patient-alert-params-versions",
     ),
     *record_patterns,
     path("", include(router.urls)),

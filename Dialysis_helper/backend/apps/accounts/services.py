@@ -43,8 +43,15 @@ def accessible_patients(user):
 # --- Invitaciones ----------------------------------------------------------------------------
 
 
+CODE_PREFIX = "DPH"
+
+
 def normalize_code(code: str) -> str:
-    return "".join(ch for ch in (code or "").upper() if ch.isalnum())
+    """Deja solo los 8 caracteres del código: acepta "DPH-ABCD-2345", "abcd2345", etc."""
+    raw = "".join(ch for ch in (code or "").upper() if ch.isalnum())
+    if len(raw) == 11 and raw.startswith(CODE_PREFIX):
+        raw = raw[3:]
+    return raw
 
 
 def hash_code(code: str) -> str:
@@ -53,7 +60,7 @@ def hash_code(code: str) -> str:
 
 def generate_code() -> str:
     raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
-    return f"{raw[:4]}-{raw[4:]}"
+    return f"{CODE_PREFIX}-{raw[:4]}-{raw[4:]}"
 
 
 def create_invitation(
@@ -75,7 +82,7 @@ def create_invitation(
         relacion=relacion,
         codigo_hash=hash_code(code),
         creada_por=creada_por,
-        expira_en=timezone.now() + timedelta(days=settings.INVITATION_TTL_DAYS),
+        expira_en=timezone.now() + timedelta(hours=settings.INVITATION_TTL_HOURS),
     )
 
     send_mail(

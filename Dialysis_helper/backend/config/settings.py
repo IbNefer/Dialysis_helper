@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.clinical",
+    "apps.audit",
 ]
 
 MIDDLEWARE = [
@@ -39,6 +40,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.audit.middleware.AuditMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -95,6 +97,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "invitations": env("THROTTLE_INVITATIONS", default="20/min"),
         "login": env("THROTTLE_LOGIN", default="10/min"),
+        "mfa": env("THROTTLE_MFA", default="10/min"),
     },
 }
 
@@ -114,6 +117,8 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "ConcentracionEnum": "apps.clinical.models.Concentracion",
+        "EstadoAlertaEnum": "apps.clinical.models.Alert.Estado",
+        "EstadoPacienteEnum": "apps.clinical.services.PATIENT_STATUS_CHOICES",
     },
 }
 
@@ -122,8 +127,8 @@ SPECTACULAR_SETTINGS = {
 # Versión vigente del texto de consentimiento (debe coincidir con la app móvil).
 CONSENT_VERSION = env("CONSENT_VERSION", default="1.0")
 
-# Días que dura un código de invitación.
-INVITATION_TTL_DAYS = env.int("INVITATION_TTL_DAYS", default=7)
+# Horas que dura un código de invitación (formato DPH-XXXX-XXXX).
+INVITATION_TTL_HOURS = env.int("INVITATION_TTL_HOURS", default=72)
 
 # Horas en las que quien hizo un registro clínico todavía puede corregirlo o borrarlo.
 CLINICAL_EDIT_WINDOW_HOURS = env.int("CLINICAL_EDIT_WINDOW_HOURS", default=24)
@@ -144,7 +149,15 @@ CLINICAL_DEFAULT_RANGES = {
     "glucosa_min": 70,
     "glucosa_max": 250,
     "balance_min_ml": -200,
+    "ganancia_peso_48h_kg": 1.5,
 }
+
+# Alertas fuera de rango repetidas: a partir de este número en el mismo día y por la misma regla
+# solo se cuenta la repetición en la última alerta. Las urgentes nunca se agrupan.
+ALERT_REPEAT_LIMIT_PER_DAY = env.int("ALERT_REPEAT_LIMIT_PER_DAY", default=3)
+
+# Horas sin ningún registro para considerar que un paciente está "sin registros".
+NO_RECORDS_HOURS = env.int("NO_RECORDS_HOURS", default=48)
 
 # Correo: en desarrollo se imprime en la consola del backend.
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
@@ -154,3 +167,22 @@ CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS",
     default=["http://localhost:5173", "http://localhost:3000"],
 )
+
+# --- Sesión web y segundo factor -------------------------------------------------------------
+
+# Doctores y administradores entran con contraseña + código TOTP (app de autenticación).
+MFA_ISSUER = env("MFA_ISSUER", default="DP-Hogar")
+MFA_CHALLENGE_TTL_MINUTES = env.int("MFA_CHALLENGE_TTL_MINUTES", default=5)
+MFA_MAX_ATTEMPTS = env.int("MFA_MAX_ATTEMPTS", default=5)
+# Código fijo SOLO para las cuentas de prueba en desarrollo. Se ignora si DEBUG es False.
+MFA_DEMO_CODE = env("MFA_DEMO_CODE", default="")
+
+# La web recibe el refresh en una cookie HttpOnly; el access vive solo en memoria.
+REFRESH_COOKIE_NAME = "dph_refresh"
+REFRESH_COOKIE_PATH = "/api/accounts/"
+REFRESH_COOKIE_SECURE = env.bool("REFRESH_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=not DEBUG)
+# Origen de la web (la petición llega por el rewrite de Next con el Origin del navegador).
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=["http://localhost:3000"])

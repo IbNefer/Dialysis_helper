@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.db.models import Count, Exists, Max, OuterRef, Q
+from django.db.models import Case, Exists, IntegerField, OuterRef, Q, Subquery, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -26,7 +26,7 @@ from apps.accounts.services import accessible_patients, require_consent
 from . import services
 from .models import (
     Alert,
-    ClinicalThresholds,
+    AlertParams,
     DialysisExchange,
     FluidIntake,
     Prescription,
@@ -34,7 +34,10 @@ from .models import (
     VitalSign,
 )
 from .serializers import (
+    AlertParamsCurrentSerializer,
+    AlertParamsSerializer,
     AlertSerializer,
+    AlertStateSerializer,
     AttendSerializer,
     DashboardSerializer,
     ExchangeSerializer,
@@ -43,6 +46,7 @@ from .serializers import (
     PatientDetailSerializer,
     PatientListSerializer,
     PrescriptionSerializer,
+    RecordsByDaySerializer,
     SummarySerializer,
     SymptomSerializer,
     ThresholdsSerializer,
@@ -82,22 +86,28 @@ def filter_by_dates(qs, params, field="fecha_hora"):
     return qs
 
 
-def annotated_patients(user):
+def int_param(params, name: str, default: int, low: int, high: int) -> int:
+    try:
+        return max(low, min(high, int(params.get(name, default))))
+    except (TypeError, ValueError) as error:
+        raise ValidationError({name: "Debe ser un número entero."}) from error
+
+
+def annotated_patients(user, days: int = 7):
+    """Pacientes visibles con estado, cumplimiento y alertas abiertas (calculados aquí)."""
     consent = Consent.objects.filter(
         paciente=OuterRef("pk"),
         version_texto=settings.CONSENT_VERSION,
         retirado_en__isnull=True,
     )
-    return accessible_patients(user).annotate(
-        alertas_pendientes=Count(
-            "alertas", filter=Q(alertas__atendida_en__isnull=True), distinct=True
-        ),
-        alertas_urgentes=Count(
-            "alertas",
-            filter=Q(alertas__atendida_en__isnull=True, alertas__severidad=Alert.Severidad.URGENTE),
-            distinct=True,
-        ),
-        ultimo_intercambio=Max("intercambios__fecha_hora"),
+    latest_exchange = (
+        DialysisExchange.objects.filter(paciente=OuterRef("pk"))
+        .order_by("-fecha_hora")
+        .values("fecha_hora")[:1]
+    )
+    qs = accessible_patients(user).select_related("prescripcion")
+    return services.annotate_clinical_status(qs, days).annotate(
+        ultimo_intercambio=Subquery(latest_exchange),
         consentimiento_vigente=Exists(consent),
     )
 
@@ -111,6 +121,9 @@ def annotated_patients(user):
             OpenApiParameter("q", str, description="Busca por nombre o correo"),
             OpenApiParameter("activo", bool),
             OpenApiParameter("con_alertas", bool, description="Solo con alertas pendientes"),
+            OpenApiParameter("estado", str, description="urgente, atencion, estable"),
+            OpenApiParameter("sin_registros", bool, description="Sin registros en 48 h"),
+            OpenApiParameter("dias", int, description="Período del cumplimiento (1–90, 7)"),
         ]
     )
 )
@@ -132,15 +145,26 @@ class PatientViewSet(
         return PatientListSerializer if self.action == "list" else PatientDetailSerializer
 
     def get_queryset(self):
-        qs = annotated_patients(self.request.user).prefetch_related("cuidadores__cuidador")
         params = self.request.query_params
+        days = int_param(params, "dias", 7, 1, 90)
+        qs = annotated_patients(self.request.user, days).prefetch_related("cuidadores__cuidador")
         if q := params.get("q"):
             qs = qs.filter(Q(usuario__nombre__icontains=q) | Q(usuario__correo__icontains=q))
         if (activo := params.get("activo")) in ("true", "false"):
             qs = qs.filter(activo=activo == "true")
         if params.get("con_alertas") == "true":
             qs = qs.filter(alertas_pendientes__gt=0)
-        return qs.order_by("-alertas_urgentes", "-alertas_pendientes", "usuario__nombre")
+        if estado := params.get("estado"):
+            qs = qs.filter(estado=estado)
+        if params.get("sin_registros") == "true":
+            qs = qs.filter(ultimo_registro_raw__lt=services.no_records_cutoff())
+        order = Case(
+            When(estado=services.STATUS_URGENT, then=Value(0)),
+            When(estado=services.STATUS_ATTENTION, then=Value(1)),
+            default=Value(2),
+            output_field=IntegerField(),
+        )
+        return qs.order_by(order, "-alertas_pendientes", "usuario__nombre")
 
     def perform_update(self, serializer):
         role = role_of(self.request.user)
@@ -345,21 +369,97 @@ class PrescriptionView(PatientSettingView):
     author_field = "actualizada_por"
 
 
+class PatientParamsMixin:
+    def get_patient(self):
+        return get_object_or_404(
+            accessible_patients(self.request.user), pk=self.kwargs["patient_pk"]
+        )
+
+    def require_team(self):
+        if role_of(self.request.user) not in (DOCTOR, ADMIN):
+            raise PermissionDenied("Solo el equipo de salud modifica esta configuración.")
+
+
 @extend_schema(tags=["pacientes"])
-class ThresholdsView(PatientSettingView):
-    """Rangos de alerta del paciente. Los campos vacíos usan los valores por defecto."""
+class ThresholdsView(PatientParamsMixin, APIView):
+    """Rangos de alerta con los nombres antiguos (app móvil). Guardar crea una versión nueva."""
 
-    model = ClinicalThresholds
-    serializer_class = ThresholdsSerializer
-    author_field = "actualizado_por"
-
-    def empty_response(self):
-        patient = self.get_patient()
+    def _payload(self, patient):
+        current = services.current_params(patient)
+        own = {legacy: None for legacy in services.RANGE_FIELDS}
+        if current:
+            own = {
+                legacy: getattr(current, new) for legacy, new in services.LEGACY_TO_PARAM.items()
+            }
         return {
-            **{field: None for field in services.RANGE_FIELDS},
-            "actualizado_en": None,
+            **own,
+            "actualizado_en": current.creado_en if current else None,
             "efectivos": services.effective_ranges(patient),
         }
+
+    @extend_schema(responses=ThresholdsSerializer)
+    def get(self, request, patient_pk):
+        return Response(ThresholdsSerializer(self._payload(self.get_patient())).data)
+
+    @extend_schema(request=ThresholdsSerializer, responses=ThresholdsSerializer)
+    def put(self, request, patient_pk):
+        self.require_team()
+        patient = self.get_patient()
+        current = self._payload(patient)
+        serializer = ThresholdsSerializer(data=request.data, context={"current": current})
+        serializer.is_valid(raise_exception=True)
+        changes = {
+            services.LEGACY_TO_PARAM[legacy]: value
+            for legacy, value in serializer.validated_data.items()
+        }
+        services.save_new_params(patient, request.user, changes)
+        return Response(ThresholdsSerializer(self._payload(patient)).data)
+
+    patch = put
+
+
+@extend_schema(tags=["pacientes"])
+class AlertParamsView(PatientParamsMixin, APIView):
+    """Parámetros de alerta vigentes. PUT o PATCH crea una versión nueva (1.0 → 1.1 → …)."""
+
+    def _payload(self, patient):
+        current = services.current_params(patient)
+        effective = services.effective_params(patient)
+        return {
+            "vigente": AlertParamsSerializer(current).data if current else None,
+            "version": effective.version,
+            "efectivos": effective.valores,
+            "por_defecto": services.param_defaults(),
+        }
+
+    @extend_schema(responses=AlertParamsCurrentSerializer)
+    def get(self, request, patient_pk):
+        return Response(self._payload(self.get_patient()))
+
+    @extend_schema(request=AlertParamsSerializer, responses=AlertParamsCurrentSerializer)
+    def put(self, request, patient_pk):
+        self.require_team()
+        patient = self.get_patient()
+        current = services.current_params(patient)
+        context = {"current": AlertParamsSerializer(current).data if current else {}}
+        serializer = AlertParamsSerializer(data=request.data, partial=True, context=context)
+        serializer.is_valid(raise_exception=True)
+        services.save_new_params(patient, request.user, dict(serializer.validated_data))
+        return Response(self._payload(patient))
+
+    patch = put
+
+
+@extend_schema(tags=["pacientes"])
+class AlertParamsVersionsView(PatientParamsMixin, generics.ListAPIView):
+    """Historial de versiones de los parámetros de alerta, de la más nueva a la más vieja."""
+
+    serializer_class = AlertParamsSerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return AlertParams.objects.none()
+        return AlertParams.objects.filter(paciente=self.get_patient()).select_related("creado_por")
 
 
 # --- Vistas transversales (panel del doctor) -------------------------------------------------
@@ -393,38 +493,85 @@ class ExchangeFeedView(generics.ListAPIView):
 @extend_schema_view(
     list=extend_schema(
         parameters=[
-            OpenApiParameter("estado", str, description="pendiente (por defecto), atendida, todas"),
+            OpenApiParameter(
+                "estado",
+                str,
+                description=(
+                    "pendiente (no atendidas; por defecto), nueva, revisada, atendida, todas"
+                ),
+            ),
             OpenApiParameter("severidad", str, description="info, attention, urgent"),
             OpenApiParameter("paciente", str),
+            OpenApiParameter("orden", str, description="fecha (por defecto) o severidad"),
             *DATE_FILTERS,
         ]
     )
 )
 @extend_schema(tags=["alertas"])
-class AlertViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+class AlertViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Alertas. El equipo las mueve entre nueva, revisada y atendida (o las reabre).
+
+    El paciente y su cuidador solo marcan que la leyeron (read/), sin cambiar ese estado.
+    """
+
     serializer_class = AlertSerializer
+    http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
         qs = Alert.objects.filter(
             paciente__in=accessible_patients(self.request.user)
-        ).select_related("paciente__usuario", "atendida_por")
+        ).select_related("paciente__usuario", "atendida_por", "revisada_por")
         if self.action != "list":
             return qs
         params = self.request.query_params
         estado = params.get("estado", "pendiente")
         if estado == "pendiente":
-            qs = qs.filter(atendida_en__isnull=True)
-        elif estado == "atendida":
-            qs = qs.filter(atendida_en__isnull=False)
+            qs = qs.exclude(estado=Alert.Estado.ATENDIDA)
+        elif estado in Alert.Estado.values:
+            qs = qs.filter(estado=estado)
         if severidad := params.get("severidad"):
             qs = qs.filter(severidad=severidad)
         if paciente := params.get("paciente"):
             qs = qs.filter(paciente_id=paciente)
+        if params.get("orden") == "severidad":
+            rank = Case(
+                When(severidad=Alert.Severidad.URGENTE, then=Value(0)),
+                When(severidad=Alert.Severidad.ATENCION, then=Value(1)),
+                default=Value(2),
+                output_field=IntegerField(),
+            )
+            qs = qs.order_by(rank, "-creada_en")
         return filter_by_dates(qs, params, field="creada_en")
+
+    @extend_schema(request=AlertStateSerializer, responses=AlertSerializer)
+    def partial_update(self, request, *args, **kwargs):
+        """Cambia el estado del equipo: {estado: nueva|revisada|atendida, accion?}."""
+        if role_of(request.user) not in (DOCTOR, ADMIN):
+            raise PermissionDenied("Solo el equipo de salud cambia el estado de una alerta.")
+        serializer = AlertStateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        alert = services.change_alert_state(
+            self.get_object(),
+            request.user,
+            serializer.validated_data["estado"],
+            serializer.validated_data.get("accion", ""),
+        )
+        return Response(self.get_serializer(alert).data)
+
+    def update(self, request, *args, **kwargs):
+        if not kwargs.get("partial"):
+            raise ValidationError("Usa PATCH con {estado, accion}.")
+        return super().update(request, *args, **kwargs)
 
     @extend_schema(request=None)
     @action(detail=True, methods=["post"])
     def read(self, request, pk=None):
+        """Lectura del paciente o cuidador en la app. No cambia el estado del equipo."""
         alert = self.get_object()
         if alert.leida_en is None:
             alert.leida_en = timezone.now()
@@ -437,20 +584,38 @@ class AlertViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         alert = self.get_object()
         serializer = AttendSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        now = timezone.now()
-        alert.atendida_en = now
-        alert.atendida_por = request.user
-        alert.leida_en = alert.leida_en or now
-        alert.nota_atencion = serializer.validated_data.get("nota", "")
-        alert.save(update_fields=["atendida_en", "atendida_por", "leida_en", "nota_atencion"])
+        services.change_alert_state(
+            alert, request.user, Alert.Estado.ATENDIDA, serializer.validated_data.get("nota", "")
+        )
         return Response(self.get_serializer(alert).data)
 
 
-@extend_schema(tags=["panel"], responses=SummarySerializer)
+@extend_schema(
+    tags=["panel"],
+    responses=SummarySerializer,
+    parameters=[OpenApiParameter("periodo", int, description="1 (hoy), 7 o 30 días")],
+)
 class SummaryView(APIView):
-    """Métricas del día para el panel del doctor o del administrador."""
+    """Indicadores del panel del doctor o del administrador para el período elegido."""
 
     permission_classes = [IsDoctorOrAdmin]
 
     def get(self, request):
-        return Response(services.build_summary(accessible_patients(request.user)))
+        days = int_param(request.query_params, "periodo", 1, 1, 90)
+        return Response(services.build_summary(accessible_patients(request.user), days))
+
+
+@extend_schema(
+    tags=["panel"],
+    responses=RecordsByDaySerializer(many=True),
+    parameters=[OpenApiParameter("dias", int, description="1–30, por defecto 9")],
+)
+class RecordsByDayView(APIView):
+    """Registros recibidos por día de todos los pacientes visibles (gráfico de cápsulas)."""
+
+    permission_classes = [IsDoctorOrAdmin]
+
+    def get(self, request):
+        days = int_param(request.query_params, "dias", 9, 1, 30)
+        rows = services.records_by_day(accessible_patients(request.user), days)
+        return Response(RecordsByDaySerializer(rows, many=True).data)

@@ -10,6 +10,8 @@ urlpatterns = [
     path("api/accounts/", include("apps.accounts.urls")),
     # Módulo 2: Seguimiento clínico
     path("api/clinical/", include("apps.clinical.urls")),
+    # Auditoría de accesos a fichas
+    path("api/audit/", include("apps.audit.urls")),
     # Documentación de la API
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),

@@ -200,7 +200,8 @@ class Prescription(models.Model):
 
 
 class ClinicalThresholds(models.Model):
-    """Rangos de alerta personalizados. Vacío = se usa el valor por defecto del sistema."""
+    """OBSOLETO: reemplazado por AlertParams (versionado). Sus datos se copiaron a AlertParams
+    v1.0 en la migración 0003. Se conserva solo hasta confirmar que nada más lo usa."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     paciente = models.OneToOneField(Patient, on_delete=models.CASCADE, related_name="rangos")
@@ -228,7 +229,81 @@ class ClinicalThresholds(models.Model):
         return f"Rangos de {self.paciente}"
 
 
+def default_active_alerts() -> dict:
+    keys = ("intercambios", "medicamentos", "pendiente", "rango", "urgente")
+    return dict.fromkeys(keys, True)
+
+
+class AlertParams(models.Model):
+    """Parámetros de alerta del paciente. Cada guardado crea una versión nueva (1.0, 1.1, …).
+
+    Los umbrales vacíos usan el valor por defecto del sistema (CLINICAL_DEFAULT_RANGES), que es
+    de EJEMPLO y no un criterio clínico. Cada alerta guarda la versión con la que se generó.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    paciente = models.ForeignKey(
+        Patient, on_delete=models.CASCADE, related_name="parametros_alerta"
+    )
+    version_mayor = models.PositiveSmallIntegerField(default=1)
+    version_menor = models.PositiveSmallIntegerField(default=0)
+
+    # Presión: "alta" = sistólica, "baja" = diastólica (términos de la interfaz).
+    presion_alta_max = models.PositiveSmallIntegerField(null=True, blank=True)
+    presion_alta_min = models.PositiveSmallIntegerField(null=True, blank=True)
+    presion_baja_max = models.PositiveSmallIntegerField(null=True, blank=True)
+    presion_baja_min = models.PositiveSmallIntegerField(null=True, blank=True)
+    temperatura_max_c = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True)
+    ganancia_peso_48h_kg = models.DecimalField(
+        max_digits=3, decimal_places=1, null=True, blank=True
+    )
+    peso_min_kg = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    peso_max_kg = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    glucosa_min = models.PositiveSmallIntegerField(null=True, blank=True)
+    glucosa_max = models.PositiveSmallIntegerField(null=True, blank=True)
+    balance_min_ml = models.IntegerField(null=True, blank=True)
+
+    # Líquidos: apagado por defecto. Sin límite propio se usa el de la prescripción.
+    liquidos_activo = models.BooleanField(default=False)
+    limite_liquidos_ml = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(100), MaxValueValidator(5000)]
+    )
+    horarios_recordatorio = models.JSONField(default=list, blank=True)
+    alertas_activas = models.JSONField(default=default_active_alerts)
+
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "clinical_alert_params"
+        verbose_name = "Parámetros de alerta"
+        verbose_name_plural = "Parámetros de alerta"
+        ordering = ["-version_mayor", "-version_menor"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["paciente", "version_mayor", "version_menor"],
+                name="alert_params_version_unica",
+            )
+        ]
+
+    def __str__(self):
+        return f"Parámetros v{self.version} de {self.paciente}"
+
+    @property
+    def version(self) -> str:
+        return f"{self.version_mayor}.{self.version_menor}"
+
+
 class Alert(models.Model):
+    class Estado(models.TextChoices):
+        """Flujo del equipo de salud. La lectura del paciente se guarda aparte (leida_en)."""
+
+        NUEVA = "nueva", "Nueva"
+        REVISADA = "revisada", "Revisada"
+        ATENDIDA = "atendida", "Atendida"
+
     class Severidad(models.TextChoices):
         INFO = "info", "Informativa"
         ATENCION = "attention", "Atención"
@@ -248,7 +323,25 @@ class Alert(models.Model):
     mensaje = models.CharField(max_length=300)
     origen_tipo = models.CharField(max_length=30, blank=True)
     origen_id = models.UUIDField(null=True, blank=True)
+    regla = models.CharField(max_length=40, blank=True)
+    version_regla = models.CharField(
+        max_length=10, blank=True, help_text="Versión de AlertParams ('base' = por defecto)"
+    )
+    estado = models.CharField(
+        max_length=10, choices=Estado.choices, default=Estado.NUEVA, db_index=True
+    )
+    repeticiones = models.PositiveSmallIntegerField(default=1)
+    ultima_repeticion_en = models.DateTimeField(null=True, blank=True)
+    # Lectura del paciente o cuidador en la app. No cambia el estado del equipo.
     leida_en = models.DateTimeField(null=True, blank=True)
+    revisada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="alertas_revisadas",
+    )
+    revisada_en = models.DateTimeField(null=True, blank=True)
     atendida_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -257,7 +350,7 @@ class Alert(models.Model):
         related_name="alertas_atendidas",
     )
     atendida_en = models.DateTimeField(null=True, blank=True)
-    nota_atencion = models.TextField(blank=True)
+    nota_atencion = models.TextField(blank=True, help_text="Acción tomada")
     creada_en = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
